@@ -163,6 +163,7 @@ step("every dashboard page has the same navigation, marking where it is");
     ["/savings", "Insights"],
     ["/customers", "Customers"],
     ["/plans", "Customers"],
+    ["/month-end", "Customers"],
     ["/revenue", "Customers"],
     ["/projects", "Budgets"],
     ["/prices", "Prices"],
@@ -1118,6 +1119,43 @@ step("on a customer's page, an admin adjusts, reverses, grants and refunds");
   );
 }
 
+step("month end charges a finished month and applies credit, safely twice");
+{
+  const monthEnd = await page("/month-end");
+  assert.equal(monthEnd.status, 200);
+  // CI's dev server has no Stripe key, so invoicing is explained, not offered.
+  assert.match(monthEnd.html, /data-testid="stripe-off"/);
+  const lastMonth = monthEnd.html
+    .split("<select")
+    .find((chunk) => chunk.includes('name="month"'))
+    ?.match(/<option value="(\d{4}-\d{2})"/)?.[1];
+  assert.ok(lastMonth, "a finished month to charge");
+
+  const charge = (month) =>
+    postForm("/month-end", monthEnd.html, 'name="month"', { month });
+  const unfinished = await charge("2020-01");
+  assert.match(unfinished.html, /Choose one of the finished months/);
+  const outcome = /No customers were on a plan in|customer\(s\) charged/;
+  const first = await charge(lastMonth);
+  assert.equal(first.status, 200);
+  assert.match(first.html, outcome);
+  // Charging the same month again posts nothing new.
+  const second = await charge(lastMonth);
+  assert.match(
+    second.html,
+    /No customers were on a plan in|: 0 customer\(s\) charged/,
+  );
+
+  const credit = await postForm(
+    "/month-end",
+    monthEnd.html,
+    ">Apply credit<",
+    {},
+  );
+  assert.equal(credit.status, 200);
+  assert.match(credit.html, /No one owes anything|Credit applied for/);
+}
+
 step("an admin makes and revokes a customer portal link");
 {
   const admin = await page("/revenue/portal");
@@ -1239,6 +1277,10 @@ if (process.env.SMOKE_VIEWER_EMAIL) {
     customersPage.html,
     /id="externalId"|Save the invoice email|Change the plan for/,
   );
+  const monthEndPage = await page("/month-end");
+  assert.equal(monthEndPage.status, 200);
+  assert.match(monthEndPage.html, /Only admins can run these steps/);
+  assert.doesNotMatch(monthEndPage.html, /name="month"|>Apply credit</);
   const customerPage = await page(smokeCustomerPath);
   assert.equal(customerPage.status, 200);
   assert.match(customerPage.html, /Correction/);

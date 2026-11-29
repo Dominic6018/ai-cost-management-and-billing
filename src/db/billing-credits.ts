@@ -189,8 +189,12 @@ export type ApplyResult = {
  * nothing, or having no usable credit, applies nothing; so running it
  * again changes nothing.
  */
-export function applyCredits(
-  db: Pick<Database, "transaction">,
+export function applyCredits<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   customer: BillingCustomer,
   now: Date = new Date(),

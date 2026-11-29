@@ -11,6 +11,7 @@ import {
   sql,
 } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import type { AuditEntry } from "@/lib/audit";
 import {
   chargedEntry,
@@ -39,6 +40,16 @@ type Database = Pick<
   "select" | "insert" | "transaction"
 >;
 type Change<T> = { result: T; entry: AuditEntry | null };
+
+/**
+ * Any database that can run a transaction: generic, so both the app's
+ * schema-aware database and the plain ones the CLI and tests use fit.
+ */
+type Transactional<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+> = Pick<PgDatabase<TQueryResult, TFullSchema, TSchema>, "transaction">;
 
 export interface MonthUsage {
   /** The AI API cost of the customer's priced usage in the month. */
@@ -102,8 +113,12 @@ const CHARGE_KINDS = ["plan_fee", "usage_charge"] as const;
  * again returns them. Refused while any of the month's usage is unpriced,
  * so a customer is never billed on a cost that's short.
  */
-export function chargeMonth(
-  db: Pick<Database, "transaction">,
+export function chargeMonth<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   customer: BillingCustomer,
   month: string,

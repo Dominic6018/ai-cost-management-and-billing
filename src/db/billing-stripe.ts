@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import type { AuditEntry } from "@/lib/audit";
 import { customerDescription, parseSignedDecimal } from "@/lib/billing";
 import { microsToCents, type StripeClient } from "@/lib/stripe";
@@ -15,10 +16,6 @@ import {
   type StripeInvoice,
 } from "./schema";
 
-type Database = Pick<
-  PgDatabase<PgQueryResultHKT>,
-  "select" | "insert" | "update" | "transaction"
->;
 type Change<T> = { result: T; entry: AuditEntry | null };
 
 /**
@@ -26,8 +23,15 @@ type Change<T> = { result: T; entry: AuditEntry | null };
  * one. Saved straight away, so a later failure doesn't lose it; the
  * idempotency key makes a retry within a day return the same customer.
  */
-export async function ensureStripeCustomer(
-  db: Pick<Database, "select" | "insert" | "update">,
+export async function ensureStripeCustomer<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Pick<
+    PgDatabase<TQueryResult, TFullSchema, TSchema>,
+    "select" | "insert" | "update"
+  >,
   client: StripeClient,
   customer: BillingCustomer & { email: string },
 ): Promise<string> {
@@ -99,8 +103,15 @@ export type StripeInvoiceResult =
  * a run that fails partway can be repeated: Stripe returns the objects it
  * already created, and the entries are recorded only once it's all done.
  */
-export async function invoiceOpenEntries(
-  db: Pick<Database, "select" | "insert" | "update" | "transaction">,
+export async function invoiceOpenEntries<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Pick<
+    PgDatabase<TQueryResult, TFullSchema, TSchema>,
+    "select" | "insert" | "update" | "transaction"
+  >,
   actor: AuditActor,
   client: StripeClient,
   customer: BillingCustomer,
