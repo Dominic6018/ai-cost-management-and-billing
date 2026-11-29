@@ -1,5 +1,6 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import type { AuditEntry } from "@/lib/audit";
 import {
   allocateCredit,
@@ -25,6 +26,16 @@ type Database = Pick<
 >;
 type Change<T> = { result: T; entry: AuditEntry | null };
 
+/**
+ * Any database that can run a transaction: generic, so both the app's
+ * schema-aware database and the plain ones the CLI and tests use fit.
+ */
+type Transactional<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+> = Pick<PgDatabase<TQueryResult, TFullSchema, TSchema>, "transaction">;
+
 export type GrantResult =
   | { ok: true; grant: BillingCreditGrant; replayed: boolean }
   | { ok: false; error: "already_expired" | "grant_key_conflict" };
@@ -34,8 +45,12 @@ export type GrantResult =
  * a retry returns the stored grant; the key for a different grant is a
  * conflict.
  */
-export function grantCredit(
-  db: Pick<Database, "transaction">,
+export function grantCredit<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   customer: BillingCustomer,
   input: {
@@ -259,8 +274,12 @@ export type RefundResult =
  * back. Credit already applied stays applied; expired credit can't be
  * refunded.
  */
-export function refundCredit(
-  db: Pick<Database, "transaction">,
+export function refundCredit<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   scope: { organizationId: string },
   input: { grantId: string; reason: string },

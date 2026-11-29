@@ -100,7 +100,12 @@ export default async function CustomersPage() {
                     className="border-b border-foreground/10 last:border-0"
                   >
                     <td className="px-4 py-3">
-                      {customer.name}{" "}
+                      <Link
+                        href={`/customers/${customer.id}`}
+                        className="font-medium underline-offset-4 hover:underline"
+                      >
+                        {customer.name}
+                      </Link>{" "}
                       <span className="text-foreground/60">
                         {customer.externalId}
                       </span>

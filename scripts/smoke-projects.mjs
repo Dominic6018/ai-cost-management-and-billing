@@ -948,8 +948,10 @@ async function postForm(path, html, marker, fields) {
   return { status: response.status, html: await response.text() };
 }
 
-/** The billing customer the customer step adds, for the plan step. */
+/** The billing customer the customer step adds, for the steps after it. */
 let smokeCustomerId;
+/** That customer's own page, /customers/<id>. */
+let smokeCustomerPath;
 
 step("an admin adds a billing customer and sets their invoice email");
 {
@@ -1045,6 +1047,75 @@ step("an admin adds a plan and puts the customer on it");
   assert.match(unchanged.html, /Nothing to change/);
   const past = await setPlan({ plan: slug, from: "2020-01" });
   assert.match(past.html, /this month or a later one/);
+}
+
+step("on a customer's page, an admin adjusts, reverses, grants and refunds");
+{
+  const list = await page("/customers");
+  const row = list.html
+    .split("<tr")
+    .find((chunk) => chunk.includes(smokeCustomerId));
+  smokeCustomerPath = row?.match(/href="(\/customers\/[0-9a-f-]{36})"/)?.[1];
+  assert.ok(smokeCustomerPath, "the customer list links to their page");
+  const path = smokeCustomerPath;
+  const balance = (html) =>
+    html.match(/data-testid="customer-balance">([^<]+)</)?.[1];
+
+  const start = await page(path);
+  assert.equal(start.status, 200);
+  assert.match(start.html, /No entries yet/);
+  assert.equal(balance(start.html), "$0.00");
+
+  const adjust = (fields) =>
+    postForm(path, start.html, 'id="adjustment-amount"', fields);
+  const zero = await adjust({ amount: "0", reason: "Onboarding" });
+  assert.match(zero.html, /can(&#x27;|')t be 0/);
+  const recorded = await adjust({ amount: "250", reason: "Onboarding" });
+  assert.ok(recorded.html.includes("Recorded $250.00: Onboarding"));
+  // The same form again carries the same key, so nothing new is recorded.
+  const replayed = await adjust({ amount: "250", reason: "Onboarding" });
+  assert.ok(replayed.html.includes("Already recorded: $250.00, Onboarding"));
+  const charged = await page(path);
+  assert.equal(balance(charged.html), "$250.00");
+  assert.equal(charged.html.split(">Onboarding</td>").length - 1, 1);
+
+  const reverseLabel = 'aria-label="Reverse &quot;Onboarding&quot;"';
+  const noReason = await postForm(path, charged.html, reverseLabel, {
+    reason: "",
+  });
+  assert.match(noReason.html, /The reason/);
+  const reversed = await postForm(path, charged.html, reverseLabel, {
+    reason: "Entered by mistake",
+  });
+  assert.match(reversed.html, />Reversed</);
+  const corrected = await page(path);
+  assert.equal(balance(corrected.html), "$0.00");
+  assert.match(corrected.html, />Correction</);
+  assert.ok(!corrected.html.includes(reverseLabel), "reversed only once");
+
+  const grant = (fields) =>
+    postForm(path, corrected.html, 'id="credit-amount"', fields);
+  const negative = await grant({
+    amount: "-5",
+    reason: "Prepaid",
+    expires: "",
+  });
+  assert.match(negative.html, /Credit is a positive amount/);
+  const granted = await grant({ amount: "20", reason: "Prepaid", expires: "" });
+  assert.ok(granted.html.includes("Granted $20.00 of credit"));
+  const withCredit = await page(path);
+  const refunded = await postForm(
+    path,
+    withCredit.html,
+    'aria-label="Refund what&#x27;s left of &quot;Prepaid&quot;"',
+    { reason: "Paid back" },
+  );
+  assert.ok(refunded.html.includes("Refunded $20.00"));
+  const after = await page(path);
+  assert.ok(
+    !after.html.includes("Refund what&#x27;s left of &quot;Prepaid&quot;"),
+    "nothing left to refund",
+  );
 }
 
 step("an admin makes and revokes a customer portal link");
@@ -1167,6 +1238,13 @@ if (process.env.SMOKE_VIEWER_EMAIL) {
   assert.doesNotMatch(
     customersPage.html,
     /id="externalId"|Save the invoice email|Change the plan for/,
+  );
+  const customerPage = await page(smokeCustomerPath);
+  assert.equal(customerPage.status, 200);
+  assert.match(customerPage.html, /Correction/);
+  assert.doesNotMatch(
+    customerPage.html,
+    /id="adjustment-amount"|id="credit-amount"|aria-label="Reverse /,
   );
 
   const projectsPage = await page("/projects");

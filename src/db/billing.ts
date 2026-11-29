@@ -203,8 +203,12 @@ export type AdjustmentResult =
  * entry key, a retry returns the stored entry instead of adding another;
  * the same key for a different customer, amount or reason is a conflict.
  */
-export function addAdjustment(
-  db: Pick<Database, "transaction">,
+export function addAdjustment<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   customer: BillingCustomer,
   input: { amountMicros: bigint; description: string; entryKey?: string },
@@ -269,8 +273,12 @@ export type ReversalResult =
  * Cancels an entry with a new one for the opposite amount; the original
  * stays. An entry can be reversed once, and a reversal can't be.
  */
-export function reverseLedgerEntry(
-  db: Pick<Database, "transaction">,
+export function reverseLedgerEntry<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   scope: InOrganization,
   input: { entryId: string; description: string },

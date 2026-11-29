@@ -333,6 +333,10 @@ Tokens are repriced by kind at each model's standard rates, without long-prompt 
 
 `/customers` lists the organization's [billing customers](BILLING.md): each one's name and customer ID (the `customerId` their usage is attributed to), invoice email, plan this month, balance and number of ledger entries. Everyone can read it. Admins (the `billing:manage` permission) can also add a customer, with the same checks as `npm run billing -- customer-add`, and change a customer's invoice email in place; both are in the audit log.
 
+### A customer's page
+
+`/customers/<id>`, linked from each name on `/customers`, shows one billing customer: their invoice email and plan this month, their balance and usable credit, their ledger newest first (date, type, description, amount and who entered it) and their prepaid credit grants (amount, used, left and when they stop being usable). Admins can add an adjustment (a positive amount charges, a negative one credits), reverse an entry with a reason (not a correction, applied credit or an entry already reversed), grant credit with an optional last day, and refund what's left of a grant, with the same checks as the command line. The adjustment and credit forms carry a one-time key, so a second submission of the same form records nothing new. Everything is audited.
+
 ### Plans
 
 `/plans` lists the organization's [billing plans](BILLING.md#plans): each one's name and slug, monthly fee, included usage, usage price (a multiple of the AI API cost), monthly usage limit, and how many customers are on it this month. Everyone can read it. Admins can add a plan, with the same checks as `npm run billing -- plan-add`; plans can't be changed afterwards, so a slug already taken is refused. On `/customers`, admins choose each customer's plan, or none, from this month or one of the next three. A change replaces whatever was scheduled from that month on, past months never change, and each change is in the audit log.
