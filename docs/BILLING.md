@@ -16,6 +16,8 @@ Nothing moves between them on its own. A charge to a customer is never derived f
 
 - **Prepaid credit** that pays what's owed until it runs out or expires (below).
 
+Each customer's page on the dashboard (`/customers/<id>`, from their name on **Customers**) shows their balance, usable credit, ledger and credit grants. Admins add adjustments, reverse entries, grant credit and refund it there, as `adjust`, `reverse`, `grant-credit` and `refund-credit` do; each form carries a one-time key, so sending it twice records it once.
+
 The ledger says what each customer owes. You can bill them from it yourself, or have it [invoiced through Stripe](#invoicing-through-stripe).
 
 ## Plans
