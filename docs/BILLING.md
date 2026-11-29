@@ -9,7 +9,7 @@ Nothing moves between them on its own. A charge to a customer is never derived f
 
 ## What's there now
 
-- **Customers** per organization, keyed by the `customerId` their usage and outcomes are attributed to, with a name.
+- **Customers** per organization, keyed by the `customerId` their usage and outcomes are attributed to, with a name and the email their invoices go to. **Customers** on the dashboard (`/customers`) lists them with their plan this month and balance; admins add customers and set their invoice email there, as `customer-add` and `customer-email` do.
 - **Ledger entries** for a customer: an **adjustment** (a charge, positive, or a credit, negative), a **reversal**, which cancels one earlier entry, a month's **plan fee** and **usage charge**, **credit applied** from prepaid credit, or a **payment** received through Stripe.
 - **Balances**: the sum of a customer's entries. Positive means the customer owes you; negative means you owe them.
 - **Plans** and which customer is on which plan in each month, and **monthly charges** posted from them (below).

@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import {
   customerCreatedEntry,
   ledgerEntryAudit,
@@ -28,13 +29,27 @@ type Change<T> = { result: T; entry: AuditEntry | null };
 /** One organization: billing data is never read across organizations. */
 type InOrganization = { organizationId: string };
 
+/**
+ * Any database that can run a transaction: generic, so both the app's
+ * schema-aware database and the plain ones the CLI and tests use fit.
+ */
+type Transactional<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+> = Pick<PgDatabase<TQueryResult, TFullSchema, TSchema>, "transaction">;
+
 export type CreateCustomerResult =
   | { ok: true; customer: BillingCustomer }
   | { ok: false; error: "external_id_taken" };
 
 /** Adds a customer to bill, with an audit log entry. */
-export function createBillingCustomer(
-  db: Pick<Database, "transaction">,
+export function createBillingCustomer<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   input: InOrganization & {
     externalId: string;
@@ -70,8 +85,12 @@ export function createBillingCustomer(
  * Sets the email a customer's invoices go to, with an audit log entry.
  * The next Stripe invoice gives it to Stripe.
  */
-export function setBillingCustomerEmail(
-  db: Pick<Database, "transaction">,
+export function setBillingCustomerEmail<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   customer: BillingCustomer,
   email: string,

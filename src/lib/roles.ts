@@ -18,6 +18,9 @@ const ALLOWED_ROLES = {
   "team:manage": ["admin"],
   // A portal link opens a customer's statement to whoever holds it.
   "portal:manage": ["admin"],
+  // What customers are billed: customers, plans, charges and credit.
+  // Everyone can read it; changing it moves money, so only admins do.
+  "billing:manage": ["admin"],
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Permission = keyof typeof ALLOWED_ROLES;
