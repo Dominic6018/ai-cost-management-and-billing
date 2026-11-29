@@ -20,6 +20,8 @@ The ledger says what each customer owes. You can bill them from it yourself, or 
 
 ## Plans
 
+**Plans** on the dashboard (`/plans`) lists them with how many customers are on each this month, and admins add plans there, as `plan-add` does. On **Customers**, admins choose each customer's plan, or none, from this month or one of the next three, as `subscribe` and `unsubscribe` do.
+
 A plan has three terms, and an optional [usage limit](#usage-limits), set when it's created:
 
 | Term                 | Meaning                                                                                                      |

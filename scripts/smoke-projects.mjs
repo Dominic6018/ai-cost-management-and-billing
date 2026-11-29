@@ -162,6 +162,7 @@ step("every dashboard page has the same navigation, marking where it is");
     ["/changes", "Insights"],
     ["/savings", "Insights"],
     ["/customers", "Customers"],
+    ["/plans", "Customers"],
     ["/revenue", "Customers"],
     ["/projects", "Budgets"],
     ["/prices", "Prices"],
@@ -934,19 +935,26 @@ step("an admin invites someone by link, who joins with their own password");
   cookie = admin;
 }
 
+/** Posts the form holding `marker` on `path`'s page, with `fields` set. */
+async function postForm(path, html, marker, fields) {
+  const form = formFields(html, marker);
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
+  const response = await fetch(`${base}${path}`, {
+    method: "POST",
+    body: form,
+    headers: { cookie },
+    redirect: "manual",
+  });
+  return { status: response.status, html: await response.text() };
+}
+
+/** The billing customer the customer step adds, for the plan step. */
+let smokeCustomerId;
+
 step("an admin adds a billing customer and sets their invoice email");
 {
-  const post = async (html, marker, fields) => {
-    const form = formFields(html, marker);
-    for (const [name, value] of Object.entries(fields)) form.set(name, value);
-    const response = await fetch(`${base}/customers`, {
-      method: "POST",
-      body: form,
-      headers: { cookie },
-      redirect: "manual",
-    });
-    return { status: response.status, html: await response.text() };
-  };
+  const post = (html, marker, fields) =>
+    postForm("/customers", html, marker, fields);
   const listing = await page("/customers");
   assert.equal(listing.status, 200);
   assert.ok(
@@ -955,6 +963,7 @@ step("an admin adds a billing customer and sets their invoice email");
   );
 
   const externalId = `cus-smoke-${randomUUID()}`;
+  smokeCustomerId = externalId;
   const invalid = await post(listing.html, 'id="externalId"', {
     externalId,
     name: "Smoke customer",
@@ -989,6 +998,53 @@ step("an admin adds a billing customer and sets their invoice email");
     (await page("/customers")).html.includes('value="ap@smoke.example.com"'),
     "the email is kept",
   );
+}
+
+step("an admin adds a plan and puts the customer on it");
+{
+  const plansPage = await page("/plans");
+  assert.equal(plansPage.status, 200);
+  assert.ok(plansPage.html.includes('id="multiplier"'), "admins can add plans");
+  const slug = `smoke-plan-${randomUUID().slice(0, 8)}`;
+  const terms = {
+    name: "Smoke",
+    slug,
+    fee: "49",
+    included: "10",
+    multiplier: "1.25",
+    usageLimit: "",
+  };
+  const addPlan = (fields) =>
+    postForm("/plans", plansPage.html, 'id="multiplier"', fields);
+  const tooPrecise = await addPlan({ ...terms, multiplier: "1.23456" });
+  assert.match(tooPrecise.html, /up to 4 decimals/);
+  const added = await addPlan(terms);
+  assert.match(added.html, /Added the Smoke plan/);
+  const again = await addPlan(terms);
+  assert.match(again.html, /already a plan called/);
+  const listed = await page("/plans");
+  assert.ok(listed.html.includes(slug), "the plan is listed");
+  assert.ok(listed.html.includes("AI API cost × 1.25"), "its usage price");
+
+  const customers = await page("/customers");
+  const marker = `aria-label="Change the plan for ${smokeCustomerId}"`;
+  const select = customers.html
+    .split("<select")
+    .find((chunk) => chunk.includes(`id="from-${smokeCustomerId}"`));
+  const thisMonth = select?.match(/<option value="(\d{4}-\d{2})"/)?.[1];
+  assert.ok(thisMonth, "the plan form offers this month first");
+  const setPlan = (fields) =>
+    postForm("/customers", customers.html, marker, fields);
+  const changed = await setPlan({ plan: slug, from: thisMonth });
+  assert.equal(changed.status, 200);
+  assert.ok(
+    changed.html.includes(`On Smoke from ${thisMonth}`),
+    "the plan changed",
+  );
+  const unchanged = await setPlan({ plan: slug, from: thisMonth });
+  assert.match(unchanged.html, /Nothing to change/);
+  const past = await setPlan({ plan: slug, from: "2020-01" });
+  assert.match(past.html, /this month or a later one/);
 }
 
 step("an admin makes and revokes a customer portal link");
@@ -1102,12 +1158,15 @@ if (process.env.SMOKE_VIEWER_EMAIL) {
   }
   assert.match((await page("/no-access")).html, /viewer/);
 
-  // Viewers read billing customers but get no forms to change them.
+  // Viewers read billing customers and plans but get no forms to change them.
+  const plansPage = await page("/plans");
+  assert.equal(plansPage.status, 200);
+  assert.doesNotMatch(plansPage.html, /id="multiplier"/);
   const customersPage = await page("/customers");
   assert.equal(customersPage.status, 200);
   assert.doesNotMatch(
     customersPage.html,
-    /id="externalId"|Save the invoice email/,
+    /id="externalId"|Save the invoice email|Change the plan for/,
   );
 
   const projectsPage = await page("/projects");

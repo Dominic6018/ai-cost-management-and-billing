@@ -12,6 +12,7 @@ import {
   or,
 } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import type { AuditEntry } from "@/lib/audit";
 import { microsToDecimal } from "@/lib/budget";
 import { monthStart, planCreatedEntry, subscriptionEntry } from "@/lib/billing";
@@ -33,12 +34,26 @@ type Database = Pick<
 type Change<T> = { result: T; entry: AuditEntry | null };
 type InOrganization = { organizationId: string };
 
+/**
+ * Any database that can run a transaction: generic, so both the app's
+ * schema-aware database and the plain ones the CLI and tests use fit.
+ */
+type Transactional<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+> = Pick<PgDatabase<TQueryResult, TFullSchema, TSchema>, "transaction">;
+
 export type CreatePlanResult =
   { ok: true; plan: BillingPlan } | { ok: false; error: "slug_taken" };
 
 /** Adds a plan. Plans don't change afterwards; add another instead. */
-export function createBillingPlan(
-  db: Pick<Database, "transaction">,
+export function createBillingPlan<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   input: InOrganization & {
     slug: string;
@@ -171,8 +186,12 @@ export type PlanChangeResult =
  * month on is replaced. `from` can't be before the current UTC month, so
  * months that may have been billed never change.
  */
-export function changePlan(
-  db: Pick<Database, "transaction">,
+export function changePlan<
+  TQueryResult extends PgQueryResultHKT,
+  TFullSchema extends Record<string, unknown>,
+  TSchema extends TablesRelationalConfig,
+>(
+  db: Transactional<TQueryResult, TFullSchema, TSchema>,
   actor: AuditActor,
   customer: BillingCustomer,
   plan: BillingPlan | null,
