@@ -74,7 +74,7 @@ export function CustomerForm({ action }: { action: Action }) {
           role="status"
           className="rounded-md border border-green-700/40 px-3 py-2 text-sm"
         >
-          Added {added.name} ({added.externalId}).
+          {`Added ${added.name} (${added.externalId}).`}
         </p>
       )}
       {/* The key resets the inputs to the returned values after each try. */}
