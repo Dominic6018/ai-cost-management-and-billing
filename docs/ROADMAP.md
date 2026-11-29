@@ -178,6 +178,16 @@ Starts only after Milestone 11: customer invoicing must not rest on costs or ten
   - [x] Release notes: [docs/RELEASE_NOTES.md](RELEASE_NOTES.md) (#204)
   - [x] Screenshots of the newer pages from the running app (#206)
 
+## Milestone 16: Billing in the dashboard
+
+Billing works from the command line; this brings it to the dashboard, so the people who bill customers needn't use a terminal. Everyone can read it; changing it needs the `billing:manage` permission (admins).
+
+- [x] Customers: list them with their email, plan and balance; add a customer; set the invoice email (#232)
+- [ ] Plans: list and create plans, and change a customer's plan
+- [ ] A customer's page: their ledger, adjustments and reversals, and prepaid credit
+- [ ] Month end: charge a month, apply credit and create Stripe draft invoices
+- [ ] Scheduled jobs on Vercel: budget alerts and monthly charges without a terminal
+
 ## Why these milestones
 
 From the October 2026 market review:

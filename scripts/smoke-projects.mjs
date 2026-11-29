@@ -161,6 +161,7 @@ step("every dashboard page has the same navigation, marking where it is");
     ["/breakdown", "Usage"],
     ["/changes", "Insights"],
     ["/savings", "Insights"],
+    ["/customers", "Customers"],
     ["/revenue", "Customers"],
     ["/projects", "Budgets"],
     ["/prices", "Prices"],
@@ -933,6 +934,63 @@ step("an admin invites someone by link, who joins with their own password");
   cookie = admin;
 }
 
+step("an admin adds a billing customer and sets their invoice email");
+{
+  const post = async (html, marker, fields) => {
+    const form = formFields(html, marker);
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    const response = await fetch(`${base}/customers`, {
+      method: "POST",
+      body: form,
+      headers: { cookie },
+      redirect: "manual",
+    });
+    return { status: response.status, html: await response.text() };
+  };
+  const listing = await page("/customers");
+  assert.equal(listing.status, 200);
+  assert.ok(
+    listing.html.includes('id="externalId"'),
+    "admins can add customers",
+  );
+
+  const externalId = `cus-smoke-${randomUUID()}`;
+  const invalid = await post(listing.html, 'id="externalId"', {
+    externalId,
+    name: "Smoke customer",
+    email: "not-an-email",
+  });
+  assert.equal(invalid.status, 200);
+  assert.match(invalid.html, /Not an email address/);
+
+  const added = await post(listing.html, 'id="externalId"', {
+    externalId,
+    name: "Smoke customer",
+    email: "",
+  });
+  assert.equal(added.status, 200);
+  assert.match(added.html, /Added Smoke customer/);
+  const again = await post(listing.html, 'id="externalId"', {
+    externalId,
+    name: "Again",
+    email: "",
+  });
+  assert.match(again.html, /already a customer with the ID/);
+
+  const listed = await page("/customers");
+  assert.ok(listed.html.includes(externalId), "the new customer is listed");
+  const saveEmail = `aria-label="Save the invoice email for ${externalId}"`;
+  const saved = await post(listed.html, saveEmail, {
+    email: "ap@smoke.example.com",
+  });
+  assert.equal(saved.status, 200);
+  assert.match(saved.html, />Saved</);
+  assert.ok(
+    (await page("/customers")).html.includes('value="ap@smoke.example.com"'),
+    "the email is kept",
+  );
+}
+
 step("an admin makes and revokes a customer portal link");
 {
   const admin = await page("/revenue/portal");
@@ -1043,6 +1101,14 @@ if (process.env.SMOKE_VIEWER_EMAIL) {
     assert.equal(new URL(denied.location, base).pathname, "/no-access");
   }
   assert.match((await page("/no-access")).html, /viewer/);
+
+  // Viewers read billing customers but get no forms to change them.
+  const customersPage = await page("/customers");
+  assert.equal(customersPage.status, 200);
+  assert.doesNotMatch(
+    customersPage.html,
+    /id="externalId"|Save the invoice email/,
+  );
 
   const projectsPage = await page("/projects");
   assert.equal(projectsPage.status, 200);

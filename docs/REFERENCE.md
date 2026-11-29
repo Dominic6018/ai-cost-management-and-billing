@@ -329,6 +329,10 @@ Each driver is swapped from the earlier period to the later one in that order, h
 
 Tokens are repriced by kind at each model's standard rates, without long-prompt tiers, audio or image rates. None of them knows whether your prompts repeat, whether the work can wait a day, or whether a cheaper model is good enough, and another model may use a different number of tokens for the same text. Unpriced usage and usage already at another tier are left out and counted. A model with no current price gets no estimate.
 
+### Customers
+
+`/customers` lists the organization's [billing customers](BILLING.md): each one's name and customer ID (the `customerId` their usage is attributed to), invoice email, plan this month, balance and number of ledger entries. Everyone can read it. Admins (the `billing:manage` permission) can also add a customer, with the same checks as `npm run billing -- customer-add`, and change a customer's invoice email in place; both are in the audit log.
+
 ### Revenue
 
 <picture>
