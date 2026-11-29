@@ -114,6 +114,8 @@ jobs:
       OIDC_ALLOW_HTTP: "true"
       # A made-up signing secret, so CI can sign Stripe webhook events.
       STRIPE_WEBHOOK_SECRET: ci-webhook-secret
+      # A made-up secret, so CI can call the scheduled job endpoints.
+      CRON_SECRET: ci-cron-secret
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -611,7 +611,7 @@ BUDGET_ALERT_EMAIL_TO=you@example.com,finance@example.com \
 npm run budget-alerts                 # add -- --dry-run to see what would be sent
 ```
 
-Run it on a schedule, for example every 15 minutes from cron or a Kubernetes CronJob (`docker compose run --rm migrate npm run budget-alerts` with Docker). The app doesn't schedule it.
+Run it on a schedule, for example every 15 minutes from cron or a Kubernetes CronJob (`docker compose run --rm migrate npm run budget-alerts` with Docker). On Vercel, Vercel Cron calls `/api/cron/budget-alerts` instead, which sends the same notifications; see [Scheduled jobs on Vercel](DEPLOYMENT.md#scheduled-jobs-on-vercel).
 
 - **Once per threshold:** each project, month, threshold and destination is notified once, so running it again sends nothing new. A project that goes straight past 100% gets one "over budget" message, not two, and after "over budget" no 80% message follows, even if a raised budget brings it back under. Notifications start again each month. Sent notifications are recorded in `budget_notifications`.
 - **Failures are retried:** a failed delivery (a network error, a timeout after 10 seconds, a non-2xx response, redirects included, or a mail server refusing the message) isn't recorded, so the next run tries again. The other destinations and projects still go out, and the command exits with status 1.

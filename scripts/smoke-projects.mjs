@@ -1513,6 +1513,31 @@ if (process.env.SMOKE_OIDC) {
   cookie = admin;
 }
 
+if (process.env.CRON_SECRET) {
+  step("scheduled jobs run only for Vercel's secret");
+  for (const job of ["monthly-charges", "budget-alerts"]) {
+    const path = `/api/cron/${job}`;
+    for (const authorization of [undefined, "Bearer wrong-secret"]) {
+      const denied = await fetch(base + path, {
+        headers: authorization ? { authorization } : {},
+      });
+      await denied.text();
+      assert.equal(denied.status, 401, `${path} without the secret`);
+    }
+    const run = await fetch(base + path, {
+      headers: { authorization: `Bearer ${process.env.CRON_SECRET}` },
+    });
+    assert.equal(run.status, 200, `${path} with the secret`);
+    const body = await run.json();
+    if (job === "monthly-charges") {
+      assert.match(body.month, /^\d{4}-\d{2}-01$/);
+      assert.equal(typeof body.charged, "number");
+    } else {
+      assert.equal(typeof body.checked, "number");
+    }
+  }
+}
+
 step("signing out ends the session, even if the old cookie is replayed");
 {
   const signedIn = cookie;
