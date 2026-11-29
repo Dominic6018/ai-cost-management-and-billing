@@ -51,6 +51,8 @@ A plan can also say how much a customer may use: `--usage-limit 50` caps the AI 
 
 ## Monthly charges
 
+On Vercel, `/api/cron/monthly-charges` can do this every day on its own: it charges last month to every customer on a plan, in every organization, then applies credit, recorded as a "scheduled job". See [Scheduled jobs on Vercel](DEPLOYMENT.md#scheduled-jobs-on-vercel). Invoicing through Stripe stays a step you take, so you review before anything is drafted.
+
 **Month end** on the dashboard (`/month-end`) runs the month's billing for admins in three steps, each safe to run again: charge a finished month (then apply credit), apply prepaid credit, and draft Stripe invoices. They do what `charge`, `apply-credits` and `stripe-invoice` do, and show the result for each customer. Drafting invoices needs `STRIPE_SECRET_KEY` in the app's environment, not just in `.env`.
 
 `npm run billing -- charge` posts a finished month's charges for each customer on a plan that month:

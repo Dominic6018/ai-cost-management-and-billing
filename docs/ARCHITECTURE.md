@@ -40,7 +40,7 @@ flowchart LR
 - **Postgres** holds everything: usage, prices, budgets, accounts, sessions, rate-limit counters, the audit log and the billing ledger. The schema is in `src/db/schema.ts`, and drizzle-kit generates the migrations in `drizzle/`. The database enforces as much as it can itself: check constraints, foreign keys that include the organization, unique keys for idempotency, and triggers that keep the ledger append-only.
 - **The command line** (`src/db/scripts`, run with `npm run ...`) covers what has no page yet, and what a scheduler runs. That includes billing, repricing, reconciliation, budget alerts, accounts and organizations. The scripts call the same `src/db` functions as the app, write the same audit entries, and record their actor as "command line".
 - **The clients** (`clients/typescript`, `clients/python`) have no dependencies. They read usage from OpenAI, Anthropic and Gemini responses, including streams, and report it, in the background if asked. They also wrap the budget and outcome APIs.
-- **Nothing runs in the background inside the app.** Budget notifications (`npm run budget-alerts`) and monthly charges (`npm run billing -- charge`) are commands you schedule. They can run again safely: each notification and each month's charge happens once.
+- **Nothing runs in the background inside the app.** Budget notifications and monthly charges run when something calls them: the commands (`npm run budget-alerts`, `npm run billing -- charge`) from your scheduler, or, on Vercel, Vercel Cron calling `/api/cron/budget-alerts` and `/api/cron/monthly-charges` daily (`vercel.json`), which need `CRON_SECRET`. They can run again safely: each notification and each month's charge happens once.
 
 ## Main paths
 
