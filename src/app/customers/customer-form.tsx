@@ -5,53 +5,12 @@ import {
   EMPTY_CUSTOMER_FORM,
   type CustomerFormState,
 } from "@/lib/billing-customer-form";
+import { FormField as Field } from "../form-field";
 
 type Action = (
   previous: CustomerFormState | undefined,
   formData: FormData,
 ) => Promise<CustomerFormState>;
-
-const input =
-  "rounded-md border border-foreground/20 bg-background px-3 py-2 aria-[invalid=true]:border-red-600";
-
-function Field({
-  id,
-  label,
-  hint,
-  error,
-  ...props
-}: {
-  id: string;
-  label: string;
-  hint: string;
-  error?: string;
-} & React.InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <div className="flex min-w-52 flex-1 flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <input
-        id={id}
-        name={id}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={`${id}-hint`}
-        className={input}
-        {...props}
-      />
-      <p
-        id={`${id}-hint`}
-        className={
-          error
-            ? "text-xs text-red-700 dark:text-red-400"
-            : "text-xs text-foreground/60"
-        }
-      >
-        {error ?? hint}
-      </p>
-    </div>
-  );
-}
 
 /** Adds a billing customer: their ID, name and, optionally, email. */
 export function CustomerForm({ action }: { action: Action }) {

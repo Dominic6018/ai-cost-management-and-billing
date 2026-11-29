@@ -183,7 +183,7 @@ Starts only after Milestone 11: customer invoicing must not rest on costs or ten
 Billing works from the command line; this brings it to the dashboard, so the people who bill customers needn't use a terminal. Everyone can read it; changing it needs the `billing:manage` permission (admins).
 
 - [x] Customers: list them with their email, plan and balance; add a customer; set the invoice email (#232)
-- [ ] Plans: list and create plans, and change a customer's plan
+- [x] Plans: list and create plans, and change a customer's plan (#234)
 - [ ] A customer's page: their ledger, adjustments and reversals, and prepaid credit
 - [ ] Month end: charge a month, apply credit and create Stripe draft invoices
 - [ ] Scheduled jobs on Vercel: budget alerts and monthly charges without a terminal

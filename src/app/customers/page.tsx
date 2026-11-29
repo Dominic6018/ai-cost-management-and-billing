@@ -3,15 +3,21 @@ import Link from "next/link";
 import { DashboardShell } from "../dashboard-shell";
 import { db } from "@/db";
 import { listBillingCustomers } from "@/db/billing";
-import { plansByCustomer } from "@/db/billing-plans";
+import { listBillingPlans, plansByCustomer } from "@/db/billing-plans";
 import { organizationScope } from "@/db/scope";
 import { requireUser } from "@/lib/auth";
 import { monthStart } from "@/lib/billing";
+import { planChangeMonths } from "@/lib/billing-plan-form";
 import { formatStatementUsd } from "@/lib/portal";
 import { can } from "@/lib/roles";
-import { addCustomerAction, setCustomerEmailAction } from "./actions";
+import {
+  addCustomerAction,
+  setCustomerEmailAction,
+  setCustomerPlanAction,
+} from "./actions";
 import { CustomerForm } from "./customer-form";
 import { CustomerEmailForm } from "./email-form";
+import { CustomerPlanForm } from "./plan-form";
 
 export const metadata: Metadata = {
   title: "Customers",
@@ -24,14 +30,21 @@ export default async function CustomersPage() {
   const user = await requireUser("/customers");
   const scope = organizationScope(user);
   const canManage = can(user, "billing:manage");
-  const [customers, plans] = await Promise.all([
+  const now = new Date();
+  const [customers, plans, allPlans] = await Promise.all([
     listBillingCustomers(db, scope),
     plansByCustomer(
       db,
       { organizationId: user.organizationId },
-      monthStart(new Date()),
+      monthStart(now),
     ),
+    listBillingPlans(db, scope, monthStart(now)),
   ]);
+  const planOptions = allPlans.map(({ plan }) => ({
+    slug: plan.slug,
+    name: plan.name,
+  }));
+  const months = planChangeMonths(now);
 
   return (
     <DashboardShell user={user} current="/customers">
@@ -109,10 +122,28 @@ export default async function CustomersPage() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      {plan ? (
+                      {canManage && planOptions.length > 0 ? (
+                        <CustomerPlanForm
+                          action={setCustomerPlanAction.bind(null, customer.id)}
+                          customer={customer.externalId}
+                          current={plan?.slug ?? null}
+                          plans={planOptions}
+                          months={months}
+                        />
+                      ) : plan ? (
                         plan.name
                       ) : (
-                        <span className="text-foreground/60">No plan</span>
+                        <span className="text-foreground/60">
+                          No plan
+                          {canManage && (
+                            <>
+                              {" · "}
+                              <Link href="/plans" className="underline">
+                                add a plan
+                              </Link>
+                            </>
+                          )}
+                        </span>
                       )}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
