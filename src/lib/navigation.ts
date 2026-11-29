@@ -40,6 +40,7 @@ export const NAV_SECTIONS: NavSection[] = [
     links: [
       { href: "/customers", label: "Customers" },
       { href: "/plans", label: "Plans" },
+      { href: "/month-end", label: "Month end" },
       { href: "/revenue", label: "Revenue" },
       {
         href: "/revenue/portal",

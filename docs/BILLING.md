@@ -51,6 +51,8 @@ A plan can also say how much a customer may use: `--usage-limit 50` caps the AI 
 
 ## Monthly charges
 
+**Month end** on the dashboard (`/month-end`) runs the month's billing for admins in three steps, each safe to run again: charge a finished month (then apply credit), apply prepaid credit, and draft Stripe invoices. They do what `charge`, `apply-credits` and `stripe-invoice` do, and show the result for each customer. Drafting invoices needs `STRIPE_SECRET_KEY` in the app's environment, not just in `.env`.
+
 `npm run billing -- charge` posts a finished month's charges for each customer on a plan that month:
 
 - a **plan fee**: the plan's monthly fee, and

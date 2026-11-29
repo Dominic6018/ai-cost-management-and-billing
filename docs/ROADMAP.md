@@ -185,7 +185,7 @@ Billing works from the command line; this brings it to the dashboard, so the peo
 - [x] Customers: list them with their email, plan and balance; add a customer; set the invoice email (#232)
 - [x] Plans: list and create plans, and change a customer's plan (#234)
 - [x] A customer's page: their ledger, adjustments and reversals, and prepaid credit (#236)
-- [ ] Month end: charge a month, apply credit and create Stripe draft invoices
+- [x] Month end: charge a month, apply credit and create Stripe draft invoices (#238)
 - [ ] Scheduled jobs on Vercel: budget alerts and monthly charges without a terminal
 
 ## Why these milestones
