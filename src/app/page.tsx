@@ -4,6 +4,7 @@ import {
   PRODUCT_NAME,
   PRODUCT_SECONDARY_TAGLINE,
   PRODUCT_TAGLINE,
+  PRODUCT_VERSION,
   REPOSITORY_URL,
 } from "@/lib/product";
 
@@ -170,8 +171,8 @@ export default function Home() {
 
       <footer className="flex flex-wrap justify-between gap-2 border-t border-foreground/10 pt-6 text-sm text-foreground/60">
         <span>
-          {PRODUCT_NAME} 0.1.0 · MIT license · Self-hosted, with no prompt data
-          stored
+          {`${PRODUCT_NAME} ${PRODUCT_VERSION}`} · MIT license · Self-hosted,
+          with no prompt data stored
         </span>
         <a href={REPOSITORY_URL} className="underline underline-offset-4">
           Source and documentation

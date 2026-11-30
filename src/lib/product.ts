@@ -5,6 +5,11 @@
  * are unrelated and don't change with it.
  */
 
+import packageJson from "../../package.json";
+
+/** The version, from package.json, so it's never out of date. */
+export const PRODUCT_VERSION = packageJson.version;
+
 /** The brand, shown wherever space is short: headers, tab titles, emails. */
 export const PRODUCT_NAME = "MeterVanta";
 
