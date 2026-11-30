@@ -12,10 +12,12 @@ import {
 import { DashboardShell } from "../dashboard-shell";
 import {
   changeRoleAction,
+  createResetLinkAction,
   inviteAction,
   revokeInvitationAction,
 } from "./actions";
 import { InviteForm } from "./invite-form";
+import { ResetLinkForm } from "./reset-link-form";
 
 export const metadata: Metadata = { title: "Accounts" };
 
@@ -58,7 +60,9 @@ export default async function TeamPage({
         <p className="max-w-2xl text-sm text-foreground/70">
           Everyone who can sign in to your organization. A new role applies from
           their next page, without signing them out. Each organization keeps at
-          least one admin. Invite people below, or add them with{" "}
+          least one admin. Someone who forgot their password can get a reset
+          link by email from the sign-in page, or you can make them one here.
+          Invite people below, or add them with{" "}
           <code className="font-mono">npm run user -- create</code>.
         </p>
         <dl className="grid max-w-2xl gap-1 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-4">
@@ -100,6 +104,9 @@ export default async function TeamPage({
               </th>
               <th scope="col" className="px-4 py-3 font-medium">
                 Role
+              </th>
+              <th scope="col" className="px-4 py-3 font-medium">
+                Password
               </th>
             </tr>
           </thead>
@@ -151,6 +158,12 @@ export default async function TeamPage({
                       Change
                     </button>
                   </form>
+                </td>
+                <td className="px-4 py-3 align-top">
+                  <ResetLinkForm
+                    action={createResetLinkAction.bind(null, account.id)}
+                    email={account.email}
+                  />
                 </td>
               </tr>
             ))}

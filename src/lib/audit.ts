@@ -49,6 +49,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "account.invitation_revoked": "Revoked invitation",
   "billing.portal_link_created": "Created portal link",
   "billing.customer_email_set": "Set billing customer's email",
+  "account.password_reset_link_created": "Made password reset link",
   "billing.portal_link_revoked": "Revoked portal link",
 };
 

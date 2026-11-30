@@ -16,10 +16,15 @@ export function AcceptForm({
   action,
   email,
   minLength,
+  submit = "Create account and sign in",
+  submitting = "Creating your account…",
 }: {
   action: Action;
   email: string;
   minLength: number;
+  /** The button, and what it says while working; for reuse elsewhere. */
+  submit?: string;
+  submitting?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
 
@@ -75,7 +80,7 @@ export function AcceptForm({
         disabled={pending}
         className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
       >
-        {pending ? "Creating your account…" : "Create account and sign in"}
+        {pending ? submitting : submit}
       </button>
     </form>
   );
