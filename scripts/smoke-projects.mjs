@@ -1028,6 +1028,10 @@ step("an admin adds a plan and puts the customer on it");
   const listed = await page("/plans");
   assert.ok(listed.html.includes(slug), "the plan is listed");
   assert.ok(listed.html.includes("AI API cost × 1.25"), "its usage price");
+  // $10 included at × 1.25 covers $8 of AI cost; $16 of it is billed as
+  // $20 of usage, $10 beyond what's included, on top of the $49 fee.
+  assert.ok(listed.html.includes("covers $8.00 of your AI cost"));
+  assert.ok(listed.html.includes("AI cost $16.00 → bill $59.00"));
 
   const customers = await page("/customers");
   const marker = `aria-label="Change the plan for ${smokeCustomerId}"`;

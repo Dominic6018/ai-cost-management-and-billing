@@ -5,7 +5,13 @@ import { db } from "@/db";
 import { listBillingPlans } from "@/db/billing-plans";
 import { organizationScope } from "@/db/scope";
 import { requireUser } from "@/lib/auth";
-import { monthStart, parseSignedDecimal } from "@/lib/billing";
+import {
+  includedAiCostMicros,
+  monthStart,
+  monthlyCharges,
+  parseSignedDecimal,
+} from "@/lib/billing";
+import type { BillingPlan } from "@/db/schema";
 import { formatStatementUsd } from "@/lib/portal";
 import { can } from "@/lib/roles";
 import { addPlanAction } from "./actions";
@@ -23,6 +29,27 @@ const usd = (decimal: string) =>
 
 /** "1.2500" reads as "× 1.25". */
 const multiple = (multiplier: string) => `× ${Number(multiplier)}`;
+
+/** What the included usage covers, in your AI cost. */
+function coverage(plan: BillingPlan): string {
+  const covered = includedAiCostMicros(plan);
+  return covered === null
+    ? "Usage isn't charged"
+    : `covers ${formatStatementUsd(covered)} of your AI cost`;
+}
+
+/**
+ * A worked bill for the plan, computed as month end computes it: for a
+ * customer whose AI cost is twice what the included usage covers (or $10
+ * when it covers nothing), so the example goes beyond the allowance.
+ */
+function example(plan: BillingPlan): string {
+  const covered = includedAiCostMicros(plan);
+  const cost = covered ? covered * 2n : 10_000_000n;
+  const charges = monthlyCharges(plan, cost);
+  const bill = charges.feeMicros + charges.billableUsageMicros;
+  return `AI cost ${formatStatementUsd(cost)} → bill ${formatStatementUsd(bill)}`;
+}
 
 export default async function PlansPage() {
   const user = await requireUser("/plans");
@@ -45,6 +72,12 @@ export default async function PlansPage() {
             customers
           </Link>{" "}
           page.
+        </p>
+        <p className="max-w-2xl text-sm text-foreground/70">
+          Included usage is measured at the usage price, as customers see it, so
+          it covers less of your AI cost: $30 included at × 1.5 covers $20 of AI
+          cost. A customer whose AI cost stays within that pays only the fee.
+          Customers never see your AI cost or the multiplier.
         </p>
       </div>
 
@@ -78,6 +111,9 @@ export default async function PlansPage() {
                 <th scope="col" className="px-4 py-3 text-right font-medium">
                   Customers this month
                 </th>
+                <th scope="col" className="px-4 py-3 text-right font-medium">
+                  Example
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -95,6 +131,9 @@ export default async function PlansPage() {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {usd(plan.includedUsageUsd)}
+                    <span className="block text-xs text-foreground/60">
+                      {coverage(plan)}
+                    </span>
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {`AI API cost ${multiple(plan.usageMultiplier)}`}
@@ -108,6 +147,9 @@ export default async function PlansPage() {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {customers}
+                  </td>
+                  <td className="px-4 py-3 text-right text-xs text-foreground/70 tabular-nums">
+                    {example(plan)}
                   </td>
                 </tr>
               ))}
