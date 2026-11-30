@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { parseOidcConfig, ssoErrorMessage } from "@/lib/oidc";
@@ -44,9 +45,14 @@ export default async function LoginPage({
         </a>
       )}
       <LoginForm next={next} />
-      <p className="text-xs text-foreground/60">
-        Accounts are created with <code>npm run user -- create</code>.
-      </p>
+      <div className="flex flex-col gap-2 text-sm">
+        <Link href="/forgot-password" className="underline">
+          Forgot your password?
+        </Link>
+        <p className="text-xs text-foreground/60">
+          New here? Ask an admin of your organization for an invitation.
+        </p>
+      </div>
     </main>
   );
 }
