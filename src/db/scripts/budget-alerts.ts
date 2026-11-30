@@ -13,6 +13,7 @@ import {
   runSpendSignalAlerts,
   type SignalResult,
 } from "../budget-notifications";
+import { runCustomerLimitAlerts } from "../customer-limit-alerts";
 
 /** One line describing a forecast or spike notification. */
 function describeSignal({ alert }: SignalResult): string {
@@ -33,7 +34,9 @@ Checks this month's (UTC) spend against each project's monthly budget and
 notifies when a project reaches 80% or 100% of it: once per project,
 threshold and destination each month. It also sends the overview's early
 warnings: a month-end forecast over budget (once per project and month)
-and a spending spike today (once per project and UTC day). Run it on a
+and a spending spike today (once per project and UTC day). It also tells
+you when a customer reaches 80% of their plan's monthly usage limit, and
+when they reach it (once per customer, threshold and month). Run it on a
 schedule, e.g. every 15 minutes from cron; running it again sends nothing
 new. It exits with status 1 if a delivery failed, which the next run
 retries.
@@ -76,6 +79,7 @@ async function main() {
     const options = { config, dryRun: values["dry-run"] };
     const results = await runBudgetAlerts(db, options);
     const signals = await runSpendSignalAlerts(db, options);
+    const limits = await runCustomerLimitAlerts(db, options);
     for (const { alert, channel, outcome, error } of results) {
       const used = alert.usedPercent ?? "over a zero budget";
       console.log(
@@ -88,11 +92,16 @@ async function main() {
         `${outcome.padEnd(12)} ${channel.padEnd(7)} ${signal.alert.project.slug}: ${describeSignal(signal)}${error ? ` (${error})` : ""}`,
       );
     }
-    const all = [...results, ...signals];
+    for (const { alert, channel, outcome, error } of limits) {
+      console.log(
+        `${outcome.padEnd(12)} ${channel.padEnd(7)} customer ${alert.customer.externalId}: ${alert.thresholdPercent}% of the ${alert.plan.slug} plan's usage limit, ${alert.usedPercent} of $${alert.limitUsd}${error ? ` (${error})` : ""}`,
+      );
+    }
+    const all = [...results, ...signals, ...limits];
     const failed = all.filter((r) => r.outcome === "failed").length;
     console.log(
       all.length === 0
-        ? `Nothing to send: no project is at ${BUDGET_THRESHOLDS.warningPercent}% of its budget, forecast over it, or spiking today.`
+        ? `Nothing to send: no project is at ${BUDGET_THRESHOLDS.warningPercent}% of its budget, forecast over it, or spiking today, and no customer is at ${BUDGET_THRESHOLDS.warningPercent}% of their plan's usage limit.`
         : `${all.length} notification(s) checked, ${failed} failed.`,
     );
     if (failed > 0) process.exitCode = 1;

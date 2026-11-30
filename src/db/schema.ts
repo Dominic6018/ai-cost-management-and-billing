@@ -894,6 +894,54 @@ export const billingCustomers = pgTable(
 );
 
 /**
+ * Customer usage-limit notifications sent to the operator, once per
+ * customer, UTC month, threshold and channel: when a customer on a plan
+ * with a monthly usage limit reaches 80% of it, and when they reach it.
+ */
+export const customerLimitNotifications = pgTable(
+  "customer_limit_notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => billingCustomers.id, { onDelete: "cascade" }),
+    // The UTC month, e.g. "2026-11".
+    period: text("period").notNull(),
+    thresholdPercent: integer("threshold_percent").notNull(),
+    channel: text("channel").$type<AlertChannel>().notNull(),
+    // What the message said, for the record.
+    spentUsd: numeric("spent_usd", { precision: 14, scale: 6 }).notNull(),
+    limitUsd: numeric("limit_usd", { precision: 14, scale: 6 }).notNull(),
+    notifiedAt: timestamp("notified_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("customer_limit_notifications_once_idx").on(
+      t.customerId,
+      t.period,
+      t.thresholdPercent,
+      t.channel,
+    ),
+    check(
+      "customer_limit_notifications_period_valid",
+      sql`${t.period} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+    check(
+      "customer_limit_notifications_threshold_valid",
+      sql`${t.thresholdPercent} in (80, 100)`,
+    ),
+    check(
+      "customer_limit_notifications_channel_valid",
+      sql`${t.channel} in ('webhook', 'slack', 'email')`,
+    ),
+  ],
+);
+
+/**
  * What a customer pays each month: a fee, usage allowance included in it,
  * and the rate for usage, as a multiple of its AI API cost. Plans don't
  * change once created, so a month is always billed on the terms it had.
