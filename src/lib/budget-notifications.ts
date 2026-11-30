@@ -44,7 +44,7 @@ const emailList = (value: string) => value.split(",").map((a) => a.trim());
 const isEmailList = (value: string) =>
   emailList(value).every((a) => z.email().safeParse(a).success);
 
-const isSmtpUrl = (value: string) => {
+export const isSmtpUrl = (value: string) => {
   try {
     transportOptions(value);
     return true;

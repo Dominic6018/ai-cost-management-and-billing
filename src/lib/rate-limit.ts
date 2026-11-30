@@ -15,6 +15,18 @@ export const RATE_LIMITS = {
   signInEmail: { scope: "sign-in:email", limit: 5, windowMs: FIFTEEN_MINUTES },
   /** Failed sign-ins per client IP, across all email addresses. */
   signInIp: { scope: "sign-in:ip", limit: 20, windowMs: FIFTEEN_MINUTES },
+  /** Password reset emails asked for, per email address. */
+  passwordResetEmail: {
+    scope: "password-reset:email",
+    limit: 3,
+    windowMs: 60 * 60 * 1000,
+  },
+  /** Password reset emails asked for, per client IP. */
+  passwordResetIp: {
+    scope: "password-reset:ip",
+    limit: 10,
+    windowMs: 60 * 60 * 1000,
+  },
   /** Rejected API keys per client IP. */
   apiKeyIp: { scope: "api-key:ip", limit: 30, windowMs: FIFTEEN_MINUTES },
 } as const satisfies Record<string, RateLimitRule>;
