@@ -15,6 +15,8 @@ The app needs two things: a Node.js server and a PostgreSQL 17 database. This gu
 
 `npm run budget-alerts`, run on a schedule, reads its destinations from `BUDGET_ALERT_WEBHOOK_URL`, `BUDGET_ALERT_WEBHOOK_SECRET`, `BUDGET_ALERT_SLACK_WEBHOOK_URL`, and for email `BUDGET_ALERT_SMTP_URL`, `BUDGET_ALERT_EMAIL_FROM` and `BUDGET_ALERT_EMAIL_TO`; see [Budget notifications](REFERENCE.md#budget-notifications). With Docker Compose, a host crontab entry such as `*/15 * * * * cd /srv/ai-cost-management-and-billing && docker compose run --rm -e BUDGET_ALERT_SLACK_WEBHOOK_URL migrate npm run --silent budget-alerts` runs it every 15 minutes. Treat a Slack webhook URL as a secret, since anyone holding it can post to the channel, and the SMTP URL too, since it contains the mail account's password.
 
+Password reset emails are optional: `SMTP_URL` (such as `smtps://user:password@mail.example.com:465`) and `EMAIL_FROM`, or else the budget alerts' `BUDGET_ALERT_SMTP_URL` and `BUDGET_ALERT_EMAIL_FROM`. Without them, **Forgot your password?** says to ask an admin, who can make a reset link on `/team`. The SMTP URL contains the mail account's password, so treat it as a secret.
+
 Single sign-on is optional: `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_REDIRECT_URI` and `OIDC_NAME` (see [Single sign-on](REFERENCE.md#single-sign-on)). Both URLs must use https; treat the client secret as a secret.
 
 With `NODE_ENV=production`, the session cookie is marked `Secure`, so **signing in only works over HTTPS**, or on `http://localhost`.

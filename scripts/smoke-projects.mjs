@@ -934,6 +934,62 @@ step("an admin invites someone by link, who joins with their own password");
   cookie = "";
   assert.match((await page(revokedLink)).html, invalid, "revoked links fail");
   cookie = admin;
+
+  step("an admin makes a password reset link, which sets a new one once");
+  const resetMarker = `aria-label="Make a password reset link for ${invitee}"`;
+  const made = await postForm(
+    "/team",
+    (await page("/team")).html,
+    resetMarker,
+    {},
+  );
+  assert.equal(made.status, 200, "making a reset link");
+  const resetPaths = [
+    ...new Set(made.html.match(/\/reset-password\/[A-Za-z0-9_-]{43}/g) ?? []),
+  ];
+  assert.equal(resetPaths.length, 1, "the reset link is shown");
+  const [resetLink] = resetPaths;
+  assert.ok(
+    !(await page("/team")).html.includes(resetLink),
+    "the reset link isn't shown again",
+  );
+
+  cookie = "";
+  const resetPage = await page(resetLink);
+  assert.equal(resetPage.status, 200);
+  assert.ok(resetPage.html.includes(invitee), "the link names the account");
+  assert.match(resetPage.html, /<meta name="referrer" content="no-referrer"/);
+  const newPassword = `${password} renewed`;
+  const reset = await submit(resetLink, {
+    password: newPassword,
+    confirmPassword: newPassword,
+  });
+  assert.equal(reset.status, 303, "redirect after the reset");
+  assert.equal(new URL(reset.location, base).pathname, "/overview");
+  assert.ok(cookie, "signed in after the reset");
+  assert.ok((await page("/overview")).html.includes(invitee));
+
+  cookie = "";
+  const oldRefused = await submit("/login", { email: invitee, password });
+  assert.match(oldRefused.html, /Invalid email or password/);
+  const newAccepted = await submit("/login", {
+    email: invitee,
+    password: newPassword,
+  });
+  assert.equal(newAccepted.status, 303, "the new password signs in");
+  cookie = "";
+  assert.match(
+    (await page(resetLink)).html,
+    /password reset link can(&#x27;|')t be used/,
+    "the reset link works once",
+  );
+
+  step("the sign-in page offers a reset; without mail it says to ask an admin");
+  assert.match((await page("/login")).html, /href="\/forgot-password"/);
+  const forgot = await submit("/forgot-password", { email: invitee });
+  assert.equal(forgot.status, 200);
+  assert.match(forgot.html, /isn(&#x27;|')t set up here/);
+  cookie = admin;
 }
 
 /** Posts the form holding `marker` on `path`'s page, with `fields` set. */
@@ -1232,6 +1288,8 @@ step("the audit log records who changed projects and prices");
     "Revoked API key",
     "Invited account",
     "Revoked invitation",
+    "Made password reset link",
+    "Reset password",
     "Created account",
     ...(process.env.SMOKE_VIEWER_EMAIL ? ["Changed role"] : []),
   ]) {

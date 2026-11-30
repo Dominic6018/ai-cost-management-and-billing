@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { changeAccountRole } from "@/db/accounts";
 import { audited, userActor } from "@/db/audit";
 import { createInvitation, revokeInvitation } from "@/db/invitations";
+import { createResetLink, findOrganizationAccount } from "@/db/password-reset";
 import {
   invitationRevokedEntry,
   invitedEntry,
@@ -19,6 +20,11 @@ import {
   parseInviteForm,
   type InviteFormState,
 } from "@/lib/invitations";
+import {
+  ADMIN_RESET_TTL_MS,
+  resetUrl,
+  type AdminResetState,
+} from "@/lib/password-reset";
 import { parseRole, type TeamStatus } from "@/lib/team";
 
 // Server actions can be called from any route, so this checks the session
@@ -95,6 +101,48 @@ export async function inviteAction(
         proto: request.get("x-forwarded-proto"),
       }),
       expiresAt: result.invitation.expiresAt.toISOString(),
+    },
+  };
+}
+
+/**
+ * Makes a single-use link that sets a new password for an account of the
+ * admin's organization, for the admin to pass on; shows it once.
+ */
+export async function createResetLinkAction(
+  userId: string,
+): Promise<AdminResetState> {
+  const user = await requirePermission("team:manage");
+  const result = await audited(db, userActor(user), async (tx) => {
+    const account = await findOrganizationAccount(tx, {
+      organizationId: user.organizationId,
+      userId,
+    });
+    if (!account) return { result: null, entry: null };
+    const link = await createResetLink(tx, {
+      userId: account.id,
+      createdBy: user.email,
+      ttlMs: ADMIN_RESET_TTL_MS,
+    });
+    return {
+      result: { email: account.email, ...link },
+      entry: {
+        action: "account.password_reset_link_created" as const,
+        target: account.email,
+        details: { expiresAt: link.expiresAt.toISOString() },
+      },
+    };
+  });
+  if (!result) return { error: "That account isn't in your organization." };
+  const request = await headers();
+  return {
+    created: {
+      email: result.email,
+      url: resetUrl(result.token, {
+        host: request.get("x-forwarded-host") ?? request.get("host"),
+        proto: request.get("x-forwarded-proto"),
+      }),
+      expiresAt: result.expiresAt.toISOString(),
     },
   };
 }
