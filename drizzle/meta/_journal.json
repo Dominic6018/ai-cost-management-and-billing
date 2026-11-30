@@ -309,6 +309,13 @@
       "when": 1795741508829,
       "tag": "0043_billing_customer_email",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796002095845,
+      "tag": "0044_customer_limit_notifications",
+      "breakpoints": true
     }
   ]
 }

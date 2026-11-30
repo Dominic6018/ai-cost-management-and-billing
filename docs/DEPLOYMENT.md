@@ -102,10 +102,10 @@ Run migrations before deploying a version that needs them, and keep the direct c
 
 `vercel.json` has Vercel Cron call two endpoints every day, on the production deployment:
 
-| Job                         | When (UTC) | What it does                                                                                                   |
-| --------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------- |
-| `/api/cron/budget-alerts`   | 08:00      | Budget, forecast and spike notifications, each once, as `npm run budget-alerts` does                           |
-| `/api/cron/monthly-charges` | 03:00      | Charges last month to every customer on a plan, once, then applies credit, as `npm run billing -- charge` does |
+| Job                         | When (UTC) | What it does                                                                                                                         |
+| --------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `/api/cron/budget-alerts`   | 08:00      | Budget, forecast and spike notifications, and customers nearing their plan's usage limit, each once, as `npm run budget-alerts` does |
+| `/api/cron/monthly-charges` | 03:00      | Charges last month to every customer on a plan, once, then applies credit, as `npm run billing -- charge` does                       |
 
 They're off until you set `CRON_SECRET` in the project's environment variables (type **Secret**, Production) to a long random value, and redeploy. Vercel then sends it as `Authorization: Bearer …`, and requests without it are refused. Budget alerts also need a `BUDGET_ALERT_*` destination in the same place. Changes the jobs make are audited as "scheduled job"; invoicing through Stripe stays a step you take.
 

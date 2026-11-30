@@ -3,6 +3,7 @@ import {
   runBudgetAlerts,
   runSpendSignalAlerts,
 } from "@/db/budget-notifications";
+import { runCustomerLimitAlerts } from "@/db/customer-limit-alerts";
 import {
   configuredChannels,
   parseAlertConfig,
@@ -10,7 +11,8 @@ import {
 import { createCronHandler } from "../handler";
 
 // Called by Vercel Cron (vercel.json): sends budget, forecast and spike
-// notifications, each once, as `npm run budget-alerts` does.
+// notifications, and customer usage-limit warnings, each once, as
+// `npm run budget-alerts` does.
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
@@ -28,6 +30,7 @@ export const GET = createCronHandler({
     const results = [
       ...(await runBudgetAlerts(db, options)),
       ...(await runSpendSignalAlerts(db, options)),
+      ...(await runCustomerLimitAlerts(db, options)),
     ];
     return {
       checked: results.length,

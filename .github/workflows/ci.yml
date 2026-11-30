@@ -915,6 +915,9 @@ jobs:
           SPIKE_ID=$(psql "$DATABASE_URL" -qtAc "INSERT INTO projects (name, slug) VALUES ('CI Spike', 'ci-spike') RETURNING id")
           psql "$DATABASE_URL" -qc "INSERT INTO usage_events (project_id, provider, model, cost_usd, occurred_at) VALUES ('$SPIKE_ID', 'openai', 'ci-spike', 5, now())"
           spike_alerts() { jq -c 'select(.body.project.slug == "ci-spike")' alerts.jsonl 2>/dev/null || true; }
+          # The billing step's limited customer has used $4 of their plan's $5 limit: 80%
+          LIMIT_CUSTOMER="cus-ci-limit-$GITHUB_RUN_ID"
+          limit_alerts() { jq -c 'select(.event == "customer.limit_threshold_reached")' alerts.jsonl 2>/dev/null || true; }
 
           # A dry run sends and records nothing
           BUDGET_ALERT_WEBHOOK_URL=http://localhost:4010/budget npm run --silent budget-alerts -- --dry-run | tee alerts-dry.log
@@ -923,6 +926,8 @@ jobs:
           grep -E 'would_send +webhook +ci-spike: spike on [0-9-]+, \$5\.000000 today \(after an idle week\)' alerts-dry.log
           test -z "$(demo_alerts)"
           test -z "$(spike_alerts)"
+          grep -F "customer $LIMIT_CUSTOMER: 80% of the" alerts-dry.log | grep -q would_send
+          test -z "$(limit_alerts)"
 
           # An unreachable destination fails the run and records nothing
           if BUDGET_ALERT_WEBHOOK_URL=http://localhost:4011/budget npm run --silent budget-alerts > alerts-fail.log; then
@@ -932,6 +937,8 @@ jobs:
           test "$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM budget_notifications n JOIN projects p ON p.id = n.project_id WHERE p.slug LIKE 'demo-%'")" = 0
           grep -E 'failed +webhook +ci-spike: spike' alerts-fail.log
           test "$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM spend_signal_notifications WHERE project_id = '$SPIKE_ID'")" = 0
+          grep -F "customer $LIMIT_CUSTOMER" alerts-fail.log | grep -q failed
+          test "$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM customer_limit_notifications")" = 0
 
           # One signed message per project, at the highest threshold reached
           BUDGET_ALERT_WEBHOOK_URL=http://localhost:4010/budget npm run --silent budget-alerts | tee alerts.log
@@ -945,6 +952,9 @@ jobs:
           test "$(spike_alerts | wc -l)" = 1
           test "$(spike_alerts | jq -r '"\(.valid) \(.event) \(.body.type) \(.body.todayUsd) \(.body.dailyAverageUsd) \(.body.multiple)"')" = "true spend.spike spend.spike 5.000000 0.000000 null"
           test "$(spike_alerts | jq -r .body.period)" = "$(date -u +%F)"
+          # One signed warning for the customer at 80% of their plan's usage limit
+          test "$(limit_alerts | wc -l)" = 1
+          test "$(limit_alerts | jq -r '"\(.valid) \(.body.customer.externalId) \(.body.thresholdPercent) \(.body.status) \(.body.spentUsd) \(.body.limitUsd) \(.body.usedPercent)"')" = "true $LIMIT_CUSTOMER 80 warning 4.000000 5.000000 80.0%"
           # Every message the receiver got was validly signed
           test "$(jq -s 'all(.valid)' alerts.jsonl)" = true
 
@@ -952,6 +962,8 @@ jobs:
           BUDGET_ALERT_WEBHOOK_URL=http://localhost:4010/budget npm run --silent budget-alerts | tee alerts-again.log
           grep -E 'already_sent +webhook +demo-support-bot' alerts-again.log
           grep -E 'already_sent +webhook +ci-spike: spike' alerts-again.log
+          grep -F "customer $LIMIT_CUSTOMER" alerts-again.log | grep -q already_sent
+          test "$(limit_alerts | wc -l)" = 1
           test "$(demo_alerts | wc -l)" = 2
           test "$(spike_alerts | wc -l)" = 1
           psql "$DATABASE_URL" -qc "DELETE FROM projects WHERE id = '$SPIKE_ID'"

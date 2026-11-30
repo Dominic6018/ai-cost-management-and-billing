@@ -50,6 +50,7 @@ A plan can also say how much a customer may use: `--usage-limit 50` caps the AI 
 - Spend is the customer's recorded cost this month across the organization's projects; holds are unexpired reservations made for the customer in any of them. Reservations for one customer are decided in turn, so steps in different projects can't overspend it together.
 - A customer that isn't a billing customer, isn't on a plan this month, or is on a plan without a limit is never denied by it. The limit is on AI API cost, not on the usage charge, so it doesn't depend on the multiplier.
 - Like a budget, it only holds for calls that check first. The TypeScript and Python clients send a scoped tracker's customer automatically.
+- **You're told before it bites.** `npm run budget-alerts` (and, on Vercel, the daily scheduled job) notifies your budget-alert destinations when a customer reaches 80% of their plan's limit, and again when they reach it, once per customer, threshold and month. It goes to you, never the customer, since the limit is in your AI cost: it's your cue to talk to them or move them to a bigger plan.
 
 ## Monthly charges
 
