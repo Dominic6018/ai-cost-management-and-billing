@@ -1,5 +1,47 @@
 # Release notes
 
+## 0.2.0: billing in the dashboard
+
+Released 30 November 2026, tagged `v0.2.0`.
+
+Everything the billing command line did can now be done from the dashboard, by the people who bill customers, without a terminal. On Vercel, monthly charges and budget alerts can also run on their own. Everyone can read billing; changing it needs the new `billing:manage` permission, which admins have.
+
+### Billing in the dashboard
+
+- **Customers** (`/customers`): every billing customer with their invoice email, plan this month and balance. Admins add customers and set their invoice email (#232), and choose each one's plan, or none, from this month or one of the next three (#234).
+- **Plans** (`/plans`): each plan's fee, included usage, usage price and limit, and how many customers are on it. Admins add plans (#234). Each plan shows how much of your AI cost its included usage covers, and an example bill computed as month end computes it (#242).
+- **A page for each customer** (`/customers/<id>`): their ledger and prepaid credit. Admins add adjustments, reverse entries, grant credit and refund it; each form records once even if it's sent twice (#236).
+- **Month end** (`/month-end`): charge a finished month, apply prepaid credit, and draft invoices in Stripe, with a result for every customer. Every step is safe to run again (#238).
+
+### Scheduled jobs on Vercel
+
+- `/api/cron/monthly-charges` charges last month to every customer on a plan, once, then applies credit; `/api/cron/budget-alerts` sends budget, forecast and spike notifications. `vercel.json` runs both daily (#240).
+- They're off until `CRON_SECRET` is set, and refuse any request without it. Stripe invoicing stays a step you take, so you review invoices before they're drafted.
+
+### Also
+
+- `GOOGLE_SITE_VERIFICATION` puts Google Search Console's ownership tag on every page, for example to request a Safe Browsing review (#226).
+- The README's screenshots come from the live deployment (#230), and the screenshot script can capture chosen pages with read-only accounts (#228).
+- The landing page reads its version from `package.json`.
+
+### Upgrading from 0.1.0
+
+- **No database migrations.** Deploy the new version as usual.
+- **New, optional settings** in the app's environment:
+  - `CRON_SECRET` turns on the scheduled jobs on Vercel. Budget alerts there also need a `BUDGET_ALERT_*` destination in the app's environment, not just where you ran the command.
+  - `STRIPE_SECRET_KEY` in the app's environment (not just `.env`) lets **Month end** draft Stripe invoices.
+  - `GOOGLE_SITE_VERIFICATION`, for Search Console.
+- **Off Vercel**, nothing changes: keep running `npm run budget-alerts` and `npm run billing -- charge` from your scheduler.
+- **Roles:** admins get the billing pages' forms automatically; members and viewers can read them.
+
+### Known limitations
+
+- **Customers aren't warned before their plan's usage limit.** Requests are refused once it's reached.
+- **On Vercel's Hobby plan, scheduled jobs run once a day,** somewhere within their hour. On a paid plan, budget alerts can run more often.
+- **Plans can't be changed once added,** so past bills always match their terms; add a new plan and move customers to it.
+- **Stripe has still only been used in test mode.**
+- The other limitations of 0.1.0, below, still apply, except that billing no longer needs the command line.
+
 ## 0.1.0: the first release
 
 Released 28 November 2026, tagged `v0.1.0`.
