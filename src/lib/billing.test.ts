@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  includedAiCostMicros,
   parseCustomerEmail,
   customerDescription,
   customerCreatedEntry,
@@ -368,5 +369,42 @@ describe("parseCustomerEmail", () => {
       expect(parseCustomerEmail(value).ok).toBe(false);
     }
     expect(parseCustomerEmail(`${"a".repeat(250)}@x.co`).ok).toBe(false);
+  });
+});
+
+describe("includedAiCostMicros", () => {
+  const plan = (included: string, multiplier: string) => ({
+    monthlyFeeUsd: "99.000000",
+    includedUsageUsd: included,
+    usageMultiplier: multiplier,
+  });
+
+  it("is the included usage at cost: $30 at × 1.5 covers $20", () => {
+    expect(includedAiCostMicros(plan("30.000000", "1.5000"))).toBe(20_000_000n);
+    expect(includedAiCostMicros(plan("150.000000", "1.2500"))).toBe(
+      120_000_000n,
+    );
+    expect(includedAiCostMicros(plan("10.000000", "1.0000"))).toBe(10_000_000n);
+    expect(includedAiCostMicros(plan("0.000000", "1.5000"))).toBe(0n);
+  });
+
+  it("is null when usage isn't charged", () => {
+    expect(includedAiCostMicros(plan("30.000000", "0.0000"))).toBeNull();
+  });
+
+  it("agrees with the bill: at it nothing extra, a micro-dollar more something", () => {
+    for (const [included, multiplier] of [
+      ["30.000000", "1.5000"],
+      ["10.000000", "1.3333"],
+      ["20.500000", "1.2500"],
+      ["7.000000", "3.0000"],
+    ]) {
+      const terms = plan(included, multiplier);
+      const covered = includedAiCostMicros(terms)!;
+      expect(monthlyCharges(terms, covered).billableUsageMicros).toBe(0n);
+      expect(monthlyCharges(terms, covered + 1n).billableUsageMicros > 0n).toBe(
+        true,
+      );
+    }
   });
 });

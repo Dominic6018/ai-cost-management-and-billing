@@ -32,6 +32,8 @@ A plan has three terms, and an optional [usage limit](#usage-limits), set when i
 | Included usage (USD) | Usage charges up to this each month are covered by the fee                                                   |
 | Usage multiplier     | Usage is charged at its AI API cost times this: `1.25` is cost plus 25%, `1` at cost, `0` not charged at all |
 
+Included usage is measured at the usage price, the way customers are billed, never in your AI cost: $30 included at a multiplier of 1.5 covers $20 of AI cost, so a customer whose AI cost stays within $20 pays only the fee. **Plans** on the dashboard shows that figure under each plan's included usage, with an example bill.
+
 For example, a plan with a $49 fee, $20 included and a multiplier of 1.25, for a customer whose usage cost $30 in a month: usage charges are $30 × 1.25 = $37.50, of which $20 is included, so the month comes to $49 + $17.50 = $66.50.
 
 - **Plans don't change.** To change a price, add a new plan and move customers to it, so each month is always billed on the terms it had. Fees and allowances have up to six decimals and the multiplier up to four, stored exactly.

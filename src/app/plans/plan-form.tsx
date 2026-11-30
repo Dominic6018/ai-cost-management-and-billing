@@ -71,7 +71,7 @@ export function PlanForm({ action }: { action: Action }) {
         <Field
           id="included"
           label="Included usage (USD)"
-          hint="Usage charges covered by the fee each month; 0 for none"
+          hint="Covered by the fee, at the usage price: at × 1.5, $30 covers $20 of your AI cost; 0 for none"
           error={fieldErrors.included}
           defaultValue={values.included}
           inputMode="decimal"

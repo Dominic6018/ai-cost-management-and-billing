@@ -343,7 +343,7 @@ Tokens are repriced by kind at each model's standard rates, without long-prompt 
 
 ### Plans
 
-`/plans` lists the organization's [billing plans](BILLING.md#plans): each one's name and slug, monthly fee, included usage, usage price (a multiple of the AI API cost), monthly usage limit, and how many customers are on it this month. Everyone can read it. Admins can add a plan, with the same checks as `npm run billing -- plan-add`; plans can't be changed afterwards, so a slug already taken is refused. On `/customers`, admins choose each customer's plan, or none, from this month or one of the next three. A change replaces whatever was scheduled from that month on, past months never change, and each change is in the audit log.
+`/plans` lists the organization's [billing plans](BILLING.md#plans): each one's name and slug, monthly fee, included usage, usage price (a multiple of the AI API cost), monthly usage limit, and how many customers are on it this month. Under its included usage, each plan shows how much of your AI cost that covers (included usage is measured at the usage price, so $30 at × 1.5 covers $20), and an example bill for a customer who goes beyond it, computed as month end computes it. Everyone can read it. Admins can add a plan, with the same checks as `npm run billing -- plan-add`; plans can't be changed afterwards, so a slug already taken is refused. On `/customers`, admins choose each customer's plan, or none, from this month or one of the next three. A change replaces whatever was scheduled from that month on, past months never change, and each change is in the audit log.
 
 ### Revenue
 

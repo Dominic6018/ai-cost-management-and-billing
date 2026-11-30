@@ -276,6 +276,27 @@ function multiplierParts(multiplier: string): bigint {
   return BigInt(match[1]) * 10_000n + BigInt((match[2] ?? "").padEnd(4, "0"));
 }
 
+/**
+ * The most AI API cost a plan's included usage covers: included usage is
+ * measured at the plan's usage price, so $30 included at × 1.5 covers $20
+ * of AI cost. A customer whose AI cost is at most this pays only the fee.
+ * Null when usage isn't charged at all (a multiplier of 0).
+ */
+export function includedAiCostMicros(plan: {
+  includedUsageUsd: string;
+  usageMultiplier: string;
+}): bigint | null {
+  const parts = multiplierParts(plan.usageMultiplier);
+  if (parts === 0n) return null;
+  const included = parseSignedDecimal(plan.includedUsageUsd);
+  // The largest cost whose usage charge, rounded half up as monthlyCharges
+  // rounds it, stays within what's included.
+  let cost = (included * 10_000n) / parts;
+  while (((cost + 1n) * parts + 5_000n) / 10_000n <= included) cost += 1n;
+  while (cost > 0n && (cost * parts + 5_000n) / 10_000n > included) cost -= 1n;
+  return cost;
+}
+
 export interface MonthlyCharges {
   feeMicros: bigint;
   /** The month's usage at the plan's rate: cost times the multiplier. */
