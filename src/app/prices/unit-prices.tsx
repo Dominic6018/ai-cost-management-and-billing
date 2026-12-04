@@ -44,32 +44,32 @@ export function UnitPrices({
   return (
     <section aria-labelledby="unit-prices" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <h2 id="unit-prices" className="text-xl font-semibold">
+        <h2 id="unit-prices" className="section-title">
           Unit prices
         </h2>
         {canManage && (
           <Link
             href="/prices/units/new"
-            className="rounded-md border border-foreground/20 px-4 py-2 text-sm font-medium"
+            className="btn btn-secondary px-4 py-2 text-sm"
           >
             Add unit price
           </Link>
         )}
       </div>
-      <p className="max-w-3xl text-sm text-foreground/70">
+      <p className="max-w-3xl text-sm text-secondary">
         USD per image, megapixel, second or request, for usage that isn&apos;t
         billed in tokens, such as image generation. A per-image price can be for
         one resolution or quality tier. Usage with a unit that has no price here
         is kept as unpriced until one is added.
       </p>
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-foreground/20 p-6 text-center text-sm text-foreground/70">
+        <p className="empty-state p-6 text-center text-sm text-secondary">
           No unit prices yet.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table className="w-full min-w-[56rem] text-left text-sm">
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Model
@@ -100,11 +100,11 @@ export function UnitPrices({
                   <tr
                     key={row.id}
                     data-testid="unit-price"
-                    className="border-b border-foreground/10 align-top last:border-0"
+                    className="border-b border-line align-top last:border-0"
                   >
                     <td className="px-4 py-3">
                       <span className="font-mono">{row.model}</span>
-                      <span className="block text-xs text-foreground/60">
+                      <span className="block text-xs text-secondary">
                         {row.provider}
                         {tier}
                       </span>
@@ -112,7 +112,7 @@ export function UnitPrices({
                     <td className="px-4 py-3">
                       {UNIT_LABELS[row.unit]}
                       {row.imageTier && (
-                        <span className="block font-mono text-xs text-foreground/60">
+                        <span className="block font-mono text-xs text-secondary">
                           {row.imageTier}
                         </span>
                       )}
@@ -121,8 +121,10 @@ export function UnitPrices({
                       <span
                         className={
                           status === "Current"
-                            ? "font-medium"
-                            : "text-foreground/60"
+                            ? "badge badge-accent"
+                            : status === "Scheduled"
+                              ? "badge badge-info"
+                              : "badge badge-neutral"
                         }
                       >
                         {status}
@@ -130,7 +132,7 @@ export function UnitPrices({
                       {canManage && status !== "Ended" && (
                         <Link
                           href={`/prices/units/${row.id}/end`}
-                          className="block text-xs underline"
+                          className="mt-1 block text-xs text-secondary underline"
                           aria-label={`End the ${row.model} ${UNIT_LABELS[row.unit]} price from ${utcDateTime.format(row.effectiveFrom)}`}
                         >
                           End
@@ -157,16 +159,18 @@ export function UnitPrices({
                       >
                         {hostOf(row.sourceUrl)}
                       </a>
-                      <span className="block text-foreground/60">
+                      <span className="block text-secondary">
                         Checked {row.checkedOn}
                       </span>
                       {showAuthors && row.recordedByEmail && (
-                        <span className="block text-foreground/60">
+                        <span className="block text-secondary">
                           Added by {row.recordedByEmail}
                         </span>
                       )}
                       {needsRecheck(row.checkedOn, now) && (
-                        <strong className="block">Recheck</strong>
+                        <strong className="badge badge-warning mt-1">
+                          Recheck
+                        </strong>
                       )}
                       {row.endSourceUrl && (
                         <span className="mt-1 block">
@@ -179,7 +183,7 @@ export function UnitPrices({
                           >
                             {hostOf(row.endSourceUrl)}
                           </a>
-                          <span className="block text-foreground/60">
+                          <span className="block text-secondary">
                             Checked {row.endCheckedOn}
                             {showAuthors &&
                               row.endedByEmail &&

@@ -18,9 +18,9 @@ type Action = (
 ) => Promise<UnitPriceFormState>;
 
 const inputClass =
-  "w-full rounded-md border border-foreground/20 bg-background px-3 py-2 " +
-  "text-foreground outline-none focus:border-foreground/60 " +
-  "aria-invalid:border-red-600 dark:aria-invalid:border-red-400";
+  "w-full input px-3 py-2 " +
+  "text-foreground outline-none focus:border-accent " +
+  "aria-invalid:border-danger-icon";
 
 function Select({
   name,
@@ -55,10 +55,7 @@ function Select({
         ))}
       </select>
       {error && (
-        <p
-          id={`${name}-error`}
-          className="text-sm text-red-700 dark:text-red-400"
-        >
+        <p id={`${name}-error`} className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -79,10 +76,7 @@ export function UnitPriceForm({ action }: { action: Action }) {
       noValidate
     >
       {state.formError && (
-        <p
-          role="alert"
-          className="rounded-md border border-red-600/40 px-3 py-2 text-sm text-red-700 dark:text-red-400"
-        >
+        <p role="alert" className="banner-danger px-3 py-2 text-sm">
           {state.formError}
         </p>
       )}
@@ -163,11 +157,11 @@ export function UnitPriceForm({ action }: { action: Action }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+          className="btn btn-primary px-4 py-2 disabled:opacity-60"
         >
           {pending ? "Saving…" : "Add unit price"}
         </button>
-        <Link href="/prices" className="text-sm text-foreground/70 underline">
+        <Link href="/prices" className="text-sm text-secondary underline">
           Cancel
         </Link>
       </div>
