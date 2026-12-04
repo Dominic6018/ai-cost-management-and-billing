@@ -16,8 +16,8 @@ async function main() {
   try {
     const result = await seed(drizzle(client));
     console.log(
-      `Seeded ${result.projectsInserted} project(s), ` +
-        `${result.pricesInserted} of ${seedPrices.length} price(s) and ` +
+      `Seeded ${result.projectsInserted} project(s) and ` +
+        `${result.pricesInserted} of ${seedPrices.length} price(s), with ` +
         `${result.unitPricesInserted} of ${seedUnitPrices.length} unit price(s); ` +
         "existing rows were left unchanged" +
         (result.filled > 0
