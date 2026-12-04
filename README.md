@@ -8,10 +8,9 @@ If your product uses AI services such as ChatGPT (OpenAI), Claude (Anthropic) or
 
 _Know what your AI costs. Know what your AI earns._
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
-  <img alt="The MeterVanta overview: spending today, this month and over the last 30 days, a month-end forecast, and each project's budget" src="docs/screenshots/overview-light.png">
-</picture>
+<p align="center">
+  <img alt="MeterVanta: AI Cost Intelligence and Usage-Based Billing. Shown are the overview, revenue against AI cost per customer, and a customer's statement" src="docs/images/hero.png">
+</p>
 
 ## What it does
 
@@ -32,6 +31,11 @@ _Know what your AI costs. Know what your AI earns._
 | An enterprise team with a shared AI budget | See which teams and features use it, and get warned before it runs out         |
 
 ## A look inside
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/overview-dark.png">
+  <img alt="The MeterVanta overview: spending today, this month and over the last 30 days, a month-end forecast, and each project's budget" src="docs/screenshots/overview-light.png">
+</picture>
 
 | See where spending goes                                                                                                                                                                                                                                             | See what each customer earns                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
