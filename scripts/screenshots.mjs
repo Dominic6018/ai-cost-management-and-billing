@@ -81,7 +81,7 @@ if (PAGES.some(([page]) => page === "portal")) {
     "set SHOT_PORTAL_PATH to the /portal/... link db:demo-billing prints",
   );
 }
-const VIEWPORT = { width: 1280, height: 900, deviceScaleFactor: 1 };
+const VIEWPORT = { width: 1440, height: 900, deviceScaleFactor: 2 };
 
 const profile = await mkdtemp(path.join(tmpdir(), "screenshots-"));
 const browser = spawn(
@@ -226,6 +226,11 @@ try {
     });
     for (const [name, pathname] of PAGES) {
       await open(resolve(pathname));
+      // Routes stream in behind a loading skeleton; wait for the page itself.
+      await waitFor(
+        `!document.querySelector('[role="status"][aria-label="Loading"]')`,
+        `${name} to finish loading`,
+      );
       await evaluate(`document.fonts.ready.then(() => true)`);
       // The dev server's floating indicator isn't part of the app.
       await evaluate(
