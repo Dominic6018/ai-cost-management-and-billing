@@ -105,28 +105,22 @@ export default async function BreakdownPage({
       [dimension.key]: row.value ?? undefined,
     })}`;
   const segment = (active: boolean) =>
-    "rounded px-3 py-1 " +
+    "rounded-md px-3 py-1 " +
     (active
-      ? "bg-foreground font-medium text-background"
-      : "text-foreground/70 hover:bg-foreground/5");
+      ? "bg-nav-active font-medium text-nav-active-text"
+      : "text-secondary hover:bg-subtle");
 
   return (
     <DashboardShell user={user} current="/breakdown">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Cost by {label}
-          </h1>
+          <h1 className="page-title">Cost by {label}</h1>
         </div>
       </header>
 
       {/* Filters: one row, above everything they scope */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div
-          role="group"
-          aria-label="Group by"
-          className="flex rounded-md border border-foreground/15 p-0.5 text-sm"
-        >
+        <div role="group" aria-label="Group by" className="segmented text-sm">
           {ATTRIBUTION_FIELDS.map((field) => (
             <Link
               key={field.key}
@@ -138,11 +132,7 @@ export default async function BreakdownPage({
             </Link>
           ))}
         </div>
-        <div
-          role="group"
-          aria-label="Date range"
-          className="flex rounded-md border border-foreground/15 p-0.5 text-sm"
-        >
+        <div role="group" aria-label="Date range" className="segmented text-sm">
           {SPEND_RANGES.map((option) => (
             <Link
               key={option}
@@ -157,14 +147,14 @@ export default async function BreakdownPage({
         <form method="get" className="flex items-center gap-2 text-sm">
           <input type="hidden" name="by" value={dimension.param} />
           <input type="hidden" name="range" value={range} />
-          <label htmlFor="project" className="text-foreground/70">
+          <label htmlFor="project" className="text-secondary">
             Project
           </label>
           <select
             id="project"
             name="project"
             defaultValue={project?.id ?? ""}
-            className="rounded-md border border-foreground/20 bg-background px-2 py-1"
+            className="input px-2 py-1"
           >
             <option value="">All projects</option>
             {projects.map((p) => (
@@ -175,14 +165,14 @@ export default async function BreakdownPage({
           </select>
           {outcomeNames.length > 0 && (
             <>
-              <label htmlFor="outcome" className="text-foreground/70">
+              <label htmlFor="outcome" className="text-secondary">
                 Cost per
               </label>
               <select
                 id="outcome"
                 name="outcome"
                 defaultValue={outcome ?? ""}
-                className="rounded-md border border-foreground/20 bg-background px-2 py-1"
+                className="input px-2 py-1"
               >
                 <option value="">No outcome</option>
                 {outcomeNames.map((name) => (
@@ -193,16 +183,13 @@ export default async function BreakdownPage({
               </select>
             </>
           )}
-          <button
-            type="submit"
-            className="rounded-md border border-foreground/20 px-3 py-1"
-          >
+          <button type="submit" className="btn btn-secondary px-3 py-1">
             Apply
           </button>
         </form>
       </div>
 
-      <p className="text-sm text-foreground/70" data-testid="breakdown-summary">
+      <p className="text-sm text-secondary" data-testid="breakdown-summary">
         {scope} · last {range} days (UTC) · {usd(totalMicros)} across{" "}
         {plural(totals.events, "request")} · {plural(attributedGroups, label)}
         {outcomeCounts && (
@@ -219,16 +206,16 @@ export default async function BreakdownPage({
       </p>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-foreground/20 p-8 text-center text-foreground/70">
+        <p className="empty-state p-8 text-center text-secondary">
           No usage in this range.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table
             className="w-full min-w-[40rem] text-left text-sm"
             data-testid="cost-breakdown"
           >
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-3 py-3 font-medium">
                   {dimension.label}
@@ -255,23 +242,23 @@ export default async function BreakdownPage({
                 <tr
                   key={row.kind === "group" ? `g:${row.value}` : row.kind}
                   data-kind={row.kind}
-                  className="border-b border-foreground/10 last:border-0"
+                  className="border-b border-line last:border-0"
                 >
                   <td className="max-w-80 truncate px-3 py-2">
                     {row.kind === "group" && (
                       <Link
                         href={eventsHref(row)}
-                        className="font-mono text-xs underline decoration-foreground/30"
+                        className="font-mono text-xs underline decoration-line-strong"
                         title={`Show usage events for this ${label}`}
                       >
                         {row.value}
                       </Link>
                     )}
                     {row.kind === "unset" && (
-                      <span className="text-foreground/60">Not set</span>
+                      <span className="text-secondary">Not set</span>
                     )}
                     {row.kind === "other" && (
-                      <span className="text-foreground/60">
+                      <span className="text-secondary">
                         Other ({plural(row.groups, label)})
                       </span>
                     )}
@@ -308,7 +295,7 @@ export default async function BreakdownPage({
         </div>
       )}
       {hasUnset && (
-        <p className="text-sm text-foreground/60">
+        <p className="text-sm text-secondary">
           “Not set” is usage recorded without a {label}. Send{" "}
           <code className="font-mono text-xs">{dimension.key}</code> with usage
           to attribute it.

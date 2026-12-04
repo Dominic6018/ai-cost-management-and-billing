@@ -30,9 +30,7 @@ export default async function EditProjectPage({
   return (
     <DashboardShell user={user} current="/projects">
       <div className="flex max-w-3xl flex-col gap-8">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Edit {project.name}
-        </h1>
+        <h1 className="page-title">Edit {project.name}</h1>
         <ProjectForm
           action={updateProjectAction.bind(null, project.id)}
           initialValues={{

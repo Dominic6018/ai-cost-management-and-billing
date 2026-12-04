@@ -27,7 +27,7 @@ export function BudgetMeter({
     return (
       <div data-testid="budget" className="flex flex-col gap-1">
         <span className="tabular-nums">{spent}</span>
-        <span className="text-xs text-foreground/60">No budget</span>
+        <span className="text-xs text-secondary">No budget</span>
       </div>
     );
   }
@@ -47,7 +47,7 @@ export function BudgetMeter({
       : status === "warning"
         ? "var(--status-warning)"
         : "var(--viz-series-1)";
-  // A status fill sits on a neutral track rather than the blue one.
+  // A status fill sits on a neutral track rather than the green one.
   const trackColor =
     status === "ok"
       ? "var(--viz-meter-track)"
@@ -66,7 +66,7 @@ export function BudgetMeter({
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="tabular-nums">
-          {spent} <span className="text-foreground/60">of {budget}</span>
+          {spent} <span className="text-secondary">of {budget}</span>
         </span>
         <span className="font-medium tabular-nums">{percent}</span>
       </div>
@@ -86,7 +86,7 @@ export function BudgetMeter({
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <span className="text-xs text-foreground/60 tabular-nums">
+        <span className="text-xs text-secondary tabular-nums">
           {utilization.overBudget
             ? `Over by ${remaining}`
             : `${remaining} left`}

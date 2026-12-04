@@ -49,8 +49,8 @@ export default async function CustomersPage() {
   return (
     <DashboardShell user={user} current="/customers">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Customers</h1>
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <h1 className="page-title">Customers</h1>
+        <p className="max-w-2xl text-sm text-secondary">
           The customers you bill for their AI usage. Each one is matched to
           their usage by its customer ID, the <code>customerId</code> your app
           sends. A balance is what they owe now: positive when they owe you,
@@ -65,14 +65,14 @@ export default async function CustomersPage() {
       {canManage && <CustomerForm action={addCustomerAction} />}
 
       {customers.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-foreground/20 p-8 text-center text-foreground/70">
+        <p className="empty-state p-8 text-center text-secondary">
           No billing customers yet.
           {!canManage && " An admin can add them here."}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table className="w-full min-w-[44rem] text-left text-sm">
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Customer
@@ -97,7 +97,7 @@ export default async function CustomersPage() {
                 return (
                   <tr
                     key={customer.id}
-                    className="border-b border-foreground/10 last:border-0"
+                    className="border-b border-line last:border-0"
                   >
                     <td className="px-4 py-3">
                       <Link
@@ -106,7 +106,7 @@ export default async function CustomersPage() {
                       >
                         {customer.name}
                       </Link>{" "}
-                      <span className="text-foreground/60">
+                      <span className="text-secondary">
                         {customer.externalId}
                       </span>
                     </td>
@@ -122,7 +122,7 @@ export default async function CustomersPage() {
                         />
                       ) : (
                         (customer.email ?? (
-                          <span className="text-foreground/60">None</span>
+                          <span className="text-secondary">None</span>
                         ))
                       )}
                     </td>
@@ -138,7 +138,7 @@ export default async function CustomersPage() {
                       ) : plan ? (
                         plan.name
                       ) : (
-                        <span className="text-foreground/60">
+                        <span className="text-secondary">
                           No plan
                           {canManage && (
                             <>

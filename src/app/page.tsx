@@ -75,7 +75,7 @@ export default function Home() {
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-16 px-4 py-16 sm:px-8">
       <header className="flex flex-col gap-5">
-        <p className="text-sm text-foreground/60">
+        <p className="text-sm text-secondary">
           <span className="font-semibold text-foreground">{PRODUCT_NAME}</span>
           {" · "}
           {PRODUCT_CATEGORY}
@@ -83,7 +83,7 @@ export default function Home() {
         <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl">
           {PRODUCT_TAGLINE}
         </h1>
-        <p className="max-w-2xl text-lg text-foreground/70">
+        <p className="max-w-2xl text-lg text-secondary">
           {PRODUCT_NAME} is an open-source AI cost intelligence and usage-based
           billing platform for AI-powered businesses. Track what every API call
           costs, keep spending within budget, bill customers for their usage,
@@ -91,16 +91,10 @@ export default function Home() {
         </p>
         <p className="font-medium">{PRODUCT_SECONDARY_TAGLINE}</p>
         <div className="flex flex-wrap gap-3">
-          <Link
-            href="/login"
-            className="rounded-md bg-foreground px-4 py-2 font-medium text-background"
-          >
+          <Link href="/login" className="btn btn-primary px-4 py-2">
             Sign in
           </Link>
-          <a
-            href={REPOSITORY_URL}
-            className="rounded-md border border-foreground/20 px-4 py-2 font-medium"
-          >
+          <a href={REPOSITORY_URL} className="btn btn-secondary px-4 py-2">
             View on GitHub
           </a>
         </div>
@@ -112,15 +106,12 @@ export default function Home() {
         </h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {VALUE.map((item) => (
-            <li
-              key={item.title}
-              className="flex flex-col gap-2 rounded-lg border border-foreground/10 p-5"
-            >
-              <h3 className="text-sm font-medium text-foreground/60">
+            <li key={item.title} className="flex flex-col gap-2 card p-5">
+              <h3 className="text-sm font-medium text-secondary">
                 {item.title}
               </h3>
               <p className="font-semibold">{item.outcome}</p>
-              <p className="text-sm text-foreground/70">{item.body}</p>
+              <p className="text-sm text-secondary">{item.body}</p>
             </li>
           ))}
         </ul>
@@ -133,11 +124,11 @@ export default function Home() {
         <ol className="grid gap-4 sm:grid-cols-3">
           {STEPS.map((step, index) => (
             <li key={step.title} className="flex flex-col gap-2">
-              <span className="font-mono text-sm text-foreground/60">
+              <span className="font-mono text-sm text-secondary">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <h3 className="font-semibold">{step.title}</h3>
-              <p className="text-sm text-foreground/70">{step.body}</p>
+              <p className="text-sm text-secondary">{step.body}</p>
             </li>
           ))}
         </ol>
@@ -145,13 +136,13 @@ export default function Home() {
 
       <section
         aria-labelledby="audience"
-        className="grid gap-8 rounded-lg border border-foreground/10 p-6 sm:grid-cols-2"
+        className="grid gap-8 card p-6 sm:grid-cols-2"
       >
         <div className="flex flex-col gap-3">
           <h2 id="audience" className="text-xl font-semibold tracking-tight">
             Built for teams running AI in production
           </h2>
-          <ul className="flex flex-col gap-1 text-sm text-foreground/70">
+          <ul className="flex flex-col gap-1 text-sm text-secondary">
             {AUDIENCES.map((audience) => (
               <li key={audience}>{audience}</li>
             ))}
@@ -161,7 +152,7 @@ export default function Home() {
           <h2 className="text-xl font-semibold tracking-tight">
             Built to be trusted
           </h2>
-          <ul className="flex flex-col gap-1 text-sm text-foreground/70">
+          <ul className="flex flex-col gap-1 text-sm text-secondary">
             {TRUST.map((point) => (
               <li key={point}>{point}</li>
             ))}
@@ -169,7 +160,7 @@ export default function Home() {
         </div>
       </section>
 
-      <footer className="flex flex-wrap justify-between gap-2 border-t border-foreground/10 pt-6 text-sm text-foreground/60">
+      <footer className="flex flex-wrap justify-between gap-2 border-t border-line pt-6 text-sm text-secondary">
         <span>
           {`${PRODUCT_NAME} ${PRODUCT_VERSION}`} · MIT license · Self-hosted,
           with no prompt data stored

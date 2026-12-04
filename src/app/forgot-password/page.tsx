@@ -16,12 +16,10 @@ export default function ForgotPasswordPage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4 py-12">
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-foreground/60">{PRODUCT_NAME}</p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Forgot your password?
-        </h1>
+        <p className="text-sm text-secondary">{PRODUCT_NAME}</p>
+        <h1 className="page-title">Forgot your password?</h1>
       </div>
-      <p className="text-sm text-foreground/70">
+      <p className="text-sm text-secondary">
         Enter the email you sign in with, and we&apos;ll send you a link to set
         a new password. An admin of your organization can also make you one on
         the accounts page.

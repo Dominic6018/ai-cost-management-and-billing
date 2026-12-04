@@ -16,7 +16,7 @@ export default async function NewProjectPage() {
   return (
     <DashboardShell user={user} current="/projects">
       <div className="flex max-w-3xl flex-col gap-8">
-        <h1 className="text-3xl font-semibold tracking-tight">New project</h1>
+        <h1 className="page-title">New project</h1>
         <ProjectForm
           action={createProjectAction}
           submitLabel="Create project"

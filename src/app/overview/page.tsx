@@ -17,6 +17,7 @@ import { detectSpike, SPIKE_RULES } from "@/lib/spike";
 import type { SpendWindow } from "@/lib/spend";
 import { BudgetAlerts } from "../budget-alerts";
 import { BudgetStatusIcon } from "../budget-status";
+import { KpiCard, type KpiIcon } from "../kpi-card";
 import { BudgetMeter } from "./budget-meter";
 import { UnpricedNotice } from "./unpriced-notice";
 
@@ -31,6 +32,12 @@ const WINDOWS: { key: SpendWindow; label: string }[] = [
   { key: "month", label: "This month" },
   { key: "last30Days", label: "Last 30 days" },
 ];
+
+const WINDOW_ICONS: Record<SpendWindow, KpiIcon> = {
+  today: "clock",
+  month: "calendar",
+  last30Days: "coins",
+};
 
 const usd = (amount: string) => formatUsd(Number(amount));
 
@@ -74,9 +81,7 @@ export default async function OverviewPage() {
     <DashboardShell user={user} current="/overview">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Spend overview
-          </h1>
+          <h1 className="page-title">Spend overview</h1>
         </div>
       </header>
 
@@ -91,33 +96,22 @@ export default async function OverviewPage() {
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         {WINDOWS.map(({ key, label }) => (
-          <div
-            key={key}
-            className="flex flex-col gap-1 rounded-lg border border-foreground/10 p-5"
-          >
-            <p className="text-sm text-foreground/60">{label}</p>
-            <p
-              className="text-3xl font-semibold tabular-nums"
-              data-window={key}
-            >
+          <KpiCard key={key} icon={WINDOW_ICONS[key]} label={label}>
+            <p className="kpi-value truncate" data-window={key}>
               {usd(totals[key])}
             </p>
-            <p className="text-xs text-foreground/50">
+            <p className="text-xs text-muted">
               since {utcDate.format(windows[key])} UTC
             </p>
-          </div>
+          </KpiCard>
         ))}
-        <div className="flex flex-col gap-1 rounded-lg border border-foreground/10 p-5">
-          <p className="text-sm text-foreground/60">Month-end forecast</p>
+        <KpiCard icon="trend" label="Month-end forecast">
           {totalForecast.enough ? (
             <>
-              <p
-                className="text-3xl font-semibold tabular-nums"
-                data-forecast="total"
-              >
+              <p className="kpi-value truncate" data-forecast="total">
                 {usd(totalForecast.projectedUsd)}
               </p>
-              <p className="text-xs text-foreground/50">
+              <p className="text-xs text-muted">
                 {usd(totalForecast.lowUsd)} to {usd(totalForecast.highUsd)} · by{" "}
                 {utcDay.format(totalForecast.lastDay)} UTC,{" "}
                 {totalForecast.daysLeft} days left, at the last 7 days&apos;
@@ -126,23 +120,20 @@ export default async function OverviewPage() {
             </>
           ) : (
             <>
-              <p
-                className="text-lg font-semibold text-foreground/60"
-                data-forecast="total"
-              >
+              <p className="section-title text-secondary" data-forecast="total">
                 Not enough data
               </p>
-              <p className="text-xs text-foreground/50">
+              <p className="text-xs text-muted">
                 {totalForecast.historyDays} of {MIN_HISTORY_DAYS} full days of
                 usage so far
               </p>
             </>
           )}
-        </div>
+        </KpiCard>
       </section>
 
       {!hasUsage && (
-        <section className="rounded-lg border border-dashed border-foreground/20 p-8 text-center text-foreground/70">
+        <section className="empty-state p-8 text-center text-secondary">
           <p className="font-medium text-foreground">No usage recorded yet</p>
           <p className="mt-1 text-sm">
             Create an API key from a project&apos;s{" "}
@@ -157,12 +148,12 @@ export default async function OverviewPage() {
 
       {overview.projects.length > 0 && (
         <section aria-labelledby="by-project" className="flex flex-col gap-3">
-          <h2 id="by-project" className="text-xl font-medium">
+          <h2 id="by-project" className="section-title">
             By project
           </h2>
-          <div className="overflow-x-auto rounded-lg border border-foreground/10">
+          <div className="card overflow-x-auto">
             <table className="w-full min-w-[52rem] text-left text-sm">
-              <thead className="border-b border-foreground/10 text-foreground/60">
+              <thead className="border-b border-line">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Project
@@ -201,11 +192,11 @@ export default async function OverviewPage() {
                   return (
                     <tr
                       key={project.id}
-                      className="border-b border-foreground/10 last:border-0"
+                      className="border-b border-line last:border-0"
                     >
                       <td className="px-4 py-3">
                         <span className="font-medium">{project.name}</span>{" "}
-                        <span className="font-mono text-xs text-foreground/60">
+                        <span className="font-mono text-xs text-secondary">
                           {project.slug}
                         </span>
                       </td>
@@ -236,13 +227,13 @@ export default async function OverviewPage() {
                         {forecast.enough ? (
                           <>
                             {usd(forecast.projectedUsd)}
-                            <span className="block text-xs text-foreground/50">
+                            <span className="block text-xs text-muted">
                               {usd(forecast.lowUsd)} to {usd(forecast.highUsd)}
                             </span>
                           </>
                         ) : (
                           <span
-                            className="text-xs text-foreground/60"
+                            className="text-xs text-secondary"
                             title={`A forecast needs ${MIN_HISTORY_DAYS} full days of usage history`}
                           >
                             Not enough data ({forecast.historyDays}/
@@ -274,7 +265,7 @@ export default async function OverviewPage() {
         </section>
       )}
 
-      <p className="text-xs text-foreground/50">
+      <p className="text-xs text-muted">
         Today and this month start at midnight UTC. Last 30 days is a rolling
         window of 30 × 24 hours. Usage counts by its <code>occurredAt</code>{" "}
         time. The month-end forecast is this month&apos;s spend so far plus the

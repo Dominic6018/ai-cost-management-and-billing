@@ -63,8 +63,8 @@ export default async function PlansPage() {
   return (
     <DashboardShell user={user} current="/plans">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Plans</h1>
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <h1 className="page-title">Plans</h1>
+        <p className="max-w-2xl text-sm text-secondary">
           What each customer pays: a monthly fee, the usage it includes, and a
           price for usage beyond that, as a multiple of its AI API cost.
           Customers are charged by month; choose each one&apos;s plan on the{" "}
@@ -73,7 +73,7 @@ export default async function PlansPage() {
           </Link>{" "}
           page.
         </p>
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <p className="max-w-2xl text-sm text-secondary">
           Included usage is measured at the usage price, as customers see it, so
           it covers less of your AI cost: $30 included at × 1.5 covers $20 of AI
           cost. A customer whose AI cost stays within that pays only the fee.
@@ -84,14 +84,14 @@ export default async function PlansPage() {
       {canManage && <PlanForm action={addPlanAction} />}
 
       {plans.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-foreground/20 p-8 text-center text-foreground/70">
+        <p className="empty-state p-8 text-center text-secondary">
           No plans yet.
           {!canManage && " An admin can add them here."}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table className="w-full min-w-[44rem] text-left text-sm">
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Plan
@@ -120,18 +120,18 @@ export default async function PlansPage() {
               {plans.map(({ plan, customers }) => (
                 <tr
                   key={plan.id}
-                  className="border-b border-foreground/10 last:border-0"
+                  className="border-b border-line last:border-0"
                 >
                   <td className="px-4 py-3">
                     {plan.name}{" "}
-                    <span className="text-foreground/60">{plan.slug}</span>
+                    <span className="text-secondary">{plan.slug}</span>
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {usd(plan.monthlyFeeUsd)}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {usd(plan.includedUsageUsd)}
-                    <span className="block text-xs text-foreground/60">
+                    <span className="block text-xs text-secondary">
                       {coverage(plan)}
                     </span>
                   </td>
@@ -140,7 +140,7 @@ export default async function PlansPage() {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {plan.monthlyUsageLimitUsd === null ? (
-                      <span className="text-foreground/60">None</span>
+                      <span className="text-secondary">None</span>
                     ) : (
                       usd(plan.monthlyUsageLimitUsd)
                     )}
@@ -148,7 +148,7 @@ export default async function PlansPage() {
                   <td className="px-4 py-3 text-right tabular-nums">
                     {customers}
                   </td>
-                  <td className="px-4 py-3 text-right text-xs text-foreground/70 tabular-nums">
+                  <td className="px-4 py-3 text-right text-xs text-secondary tabular-nums">
                     {example(plan)}
                   </td>
                 </tr>

@@ -82,29 +82,23 @@ export default async function SpendPage({
     <DashboardShell user={user} current="/spend">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Spend over time
-          </h1>
+          <h1 className="page-title">Spend over time</h1>
         </div>
       </header>
 
       {/* Filters: one row, above everything they scope */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <div
-          role="group"
-          aria-label="Date range"
-          className="flex rounded-md border border-foreground/15 p-0.5 text-sm"
-        >
+        <div role="group" aria-label="Date range" className="segmented text-sm">
           {SPEND_RANGES.map((option) => (
             <Link
               key={option}
               href={hrefFor(option)}
               aria-current={option === range ? "true" : undefined}
               className={
-                "rounded px-3 py-1 " +
+                "rounded-md px-3 py-1 " +
                 (option === range
-                  ? "bg-foreground font-medium text-background"
-                  : "text-foreground/70 hover:bg-foreground/5")
+                  ? "bg-nav-active font-medium text-nav-active-text"
+                  : "text-secondary hover:bg-subtle")
               }
             >
               {option} days
@@ -113,14 +107,14 @@ export default async function SpendPage({
         </div>
         <form method="get" className="flex items-center gap-2 text-sm">
           <input type="hidden" name="range" value={range} />
-          <label htmlFor="project" className="text-foreground/70">
+          <label htmlFor="project" className="text-secondary">
             Project
           </label>
           <select
             id="project"
             name="project"
             defaultValue={project?.id ?? ""}
-            className="rounded-md border border-foreground/20 bg-background px-2 py-1"
+            className="input px-2 py-1"
           >
             <option value="">All projects</option>
             {projects.map((p) => (
@@ -131,7 +125,7 @@ export default async function SpendPage({
           </select>
           <button
             type="submit"
-            className="rounded-md border border-foreground/20 px-3 py-1 hover:bg-foreground/5"
+            className="btn btn-secondary px-3 py-1 hover:bg-subtle"
           >
             Apply
           </button>
@@ -140,21 +134,21 @@ export default async function SpendPage({
 
       <section
         aria-labelledby="daily-spend"
-        className="flex flex-col gap-4 rounded-lg border border-foreground/10 p-5"
+        className="flex flex-col gap-4 card p-5"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 id="daily-spend" className="text-lg font-medium">
+            <h2 id="daily-spend" className="section-title">
               Daily spend
             </h2>
-            <p className="text-sm text-foreground/60">
+            <p className="text-sm text-secondary">
               {scope} · last {range} days · UTC days
             </p>
           </div>
-          <p className="text-sm text-foreground/70">
+          <p className="text-sm text-secondary">
             Total{" "}
             <span
-              className="text-lg font-semibold text-foreground"
+              className="section-title text-foreground"
               data-testid="range-total"
             >
               {formatUsd(total)}
@@ -168,12 +162,12 @@ export default async function SpendPage({
         />
 
         <details className="text-sm">
-          <summary className="cursor-pointer text-foreground/70">
+          <summary className="cursor-pointer text-secondary">
             Show as table
           </summary>
           <div className="mt-3 max-h-80 overflow-y-auto">
             <table className="w-full text-left">
-              <thead className="text-foreground/60">
+              <thead className="text-secondary">
                 <tr>
                   <th scope="col" className="py-1 font-medium">
                     Day (UTC)
@@ -185,7 +179,7 @@ export default async function SpendPage({
               </thead>
               <tbody className="tabular-nums">
                 {[...days].reverse().map((day) => (
-                  <tr key={day.day} className="border-t border-foreground/10">
+                  <tr key={day.day} className="border-t border-line">
                     <td className="py-1">
                       {tableDay.format(new Date(`${day.day}T00:00:00Z`))}
                     </td>
@@ -211,7 +205,7 @@ export default async function SpendPage({
         name={(row) => (
           <>
             <span className="font-mono">{row.model}</span>{" "}
-            <span className="text-xs text-foreground/60">
+            <span className="text-xs text-secondary">
               {PROVIDER_NAMES[row.provider] ?? row.provider}
             </span>
           </>
@@ -234,17 +228,17 @@ function BreakdownTable({
 }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3">
-      <h2 id={id} className="text-lg font-medium">
+      <h2 id={id} className="section-title">
         {title}
       </h2>
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-foreground/20 p-6 text-center text-sm text-foreground/60">
+        <p className="empty-state p-6 text-center text-sm text-secondary">
           No usage in this range.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table className="w-full min-w-[40rem] text-left text-sm">
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   {title
@@ -272,7 +266,7 @@ function BreakdownTable({
               {rows.map((row) => (
                 <tr
                   key={`${row.provider}/${row.model ?? ""}`}
-                  className="border-b border-foreground/10 last:border-0"
+                  className="border-b border-line last:border-0"
                 >
                   <td className="px-4 py-3">{name(row)}</td>
                   <td className="px-4 py-3 text-right font-medium">

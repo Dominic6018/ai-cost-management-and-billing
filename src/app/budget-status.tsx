@@ -23,22 +23,22 @@ export function BudgetStatusIcon({ status }: { status: AlertStatus }) {
       <path d="M8 1.5 15 14.5H1z" fill="var(--status-warning)" />
       <path
         d="M8 6v4"
-        stroke="#0b0b0b"
+        stroke="var(--on-warning-icon)"
         strokeWidth="1.6"
         strokeLinecap="round"
       />
-      <circle cx="8" cy="12.2" r="0.9" fill="#0b0b0b" />
+      <circle cx="8" cy="12.2" r="0.9" fill="var(--on-warning-icon)" />
     </svg>
   ) : (
     <svg viewBox="0 0 16 16" className="size-4 shrink-0" aria-hidden="true">
       <circle cx="8" cy="8" r="7" fill="var(--status-critical)" />
       <path
         d="M8 4.5v4.2"
-        stroke="#ffffff"
+        stroke="var(--on-danger-icon)"
         strokeWidth="1.6"
         strokeLinecap="round"
       />
-      <circle cx="8" cy="11.3" r="0.9" fill="#ffffff" />
+      <circle cx="8" cy="11.3" r="0.9" fill="var(--on-danger-icon)" />
     </svg>
   );
 }
@@ -70,7 +70,7 @@ export function BudgetStatusBadge({
     <span
       data-budget-status={status}
       title={BUDGET_STATUS_DESCRIPTIONS[status]}
-      className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground"
+      className={`badge ${status === "over" ? "badge-danger" : "badge-warning"}`}
     >
       <BudgetStatusIcon status={status} />
       {budgetStatusLabel(status, overBudget)}

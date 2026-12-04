@@ -23,16 +23,13 @@ export function CustomerForm({ action }: { action: Action }) {
   return (
     <section
       aria-labelledby="add-customer-heading"
-      className="flex flex-col gap-4 rounded-lg border border-foreground/10 p-5"
+      className="flex flex-col gap-4 card p-5"
     >
-      <h2 id="add-customer-heading" className="text-lg font-semibold">
+      <h2 id="add-customer-heading" className="section-title">
         Add a customer
       </h2>
       {added && (
-        <p
-          role="status"
-          className="rounded-md border border-green-700/40 px-3 py-2 text-sm"
-        >
+        <p role="status" className="banner-success px-3 py-2 text-sm">
           {`Added ${added.name} (${added.externalId}).`}
         </p>
       )}
@@ -70,7 +67,7 @@ export function CustomerForm({ action }: { action: Action }) {
         <button
           type="submit"
           disabled={pending}
-          className="mt-7 rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+          className="mt-7 btn btn-primary px-4 py-2 disabled:opacity-60"
         >
           {pending ? "Adding…" : "Add customer"}
         </button>

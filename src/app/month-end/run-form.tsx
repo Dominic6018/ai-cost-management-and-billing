@@ -9,9 +9,9 @@ type Action = (
 ) => Promise<MonthEndState>;
 
 const TONE: Record<ResultTone, string> = {
-  done: "text-green-700 dark:text-green-400",
-  warning: "text-amber-700 dark:text-amber-400",
-  unchanged: "text-foreground/60",
+  done: "text-accent-strong ",
+  warning: "text-warning ",
+  unchanged: "text-secondary",
 };
 
 /**
@@ -42,7 +42,7 @@ export function RunForm({
               id="month"
               name="month"
               defaultValue={months[0]}
-              className="rounded-md border border-foreground/20 bg-background px-3 py-2"
+              className="input px-3 py-2"
             >
               {months.map((month) => (
                 <option key={month} value={month}>
@@ -55,16 +55,13 @@ export function RunForm({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+          className="btn btn-primary px-4 py-2 disabled:opacity-60"
         >
           {pending ? "Working…" : button}
         </button>
       </form>
       {state.error && (
-        <p
-          role="alert"
-          className="rounded-md border border-red-600/40 px-3 py-2 text-sm text-red-700 dark:text-red-400"
-        >
+        <p role="alert" className="banner-danger px-3 py-2 text-sm">
           {state.error}
         </p>
       )}
@@ -72,7 +69,7 @@ export function RunForm({
         <div role="status" className="flex flex-col gap-2">
           <p className="text-sm font-medium">{state.summary}</p>
           {state.rows && state.rows.length > 0 && (
-            <ul className="flex flex-col divide-y divide-foreground/10 rounded-lg border border-foreground/10 text-sm">
+            <ul className="flex flex-col divide-y divide-line card text-sm">
               {state.rows.map((row) => (
                 <li
                   key={row.customer}

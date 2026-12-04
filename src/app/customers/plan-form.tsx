@@ -37,7 +37,7 @@ export function CustomerPlanForm({
           id={`plan-${customer}`}
           name="plan"
           defaultValue={current ?? ""}
-          className="rounded-md border border-foreground/20 bg-background px-2 py-1 text-sm"
+          className="input px-2 py-1 text-sm"
         >
           <option value="">No plan</option>
           {plans.map((plan) => (
@@ -46,17 +46,14 @@ export function CustomerPlanForm({
             </option>
           ))}
         </select>
-        <label
-          htmlFor={`from-${customer}`}
-          className="text-xs text-foreground/60"
-        >
+        <label htmlFor={`from-${customer}`} className="text-xs text-secondary">
           from
         </label>
         <select
           id={`from-${customer}`}
           name="from"
           defaultValue={months[0]}
-          className="rounded-md border border-foreground/20 bg-background px-2 py-1 text-sm"
+          className="input px-2 py-1 text-sm"
         >
           {months.map((month) => (
             <option key={month} value={month}>
@@ -68,18 +65,18 @@ export function CustomerPlanForm({
           type="submit"
           disabled={pending}
           aria-label={`Change the plan for ${customer}`}
-          className="rounded-md border border-foreground/20 px-2 py-1 text-sm disabled:opacity-60"
+          className="btn btn-secondary px-2.5 py-1 text-sm"
         >
           {pending ? "Saving…" : "Change"}
         </button>
       </div>
       {state.error ? (
-        <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+        <p role="alert" className="text-xs text-danger">
           {state.error}
         </p>
       ) : (
         state.message && (
-          <p role="status" className="text-xs text-foreground/60">
+          <p role="status" className="text-xs text-secondary">
             {state.message}
           </p>
         )

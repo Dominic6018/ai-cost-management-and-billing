@@ -18,9 +18,9 @@ export function BudgetAlerts({ projects }: { projects: ProjectSpend[] }) {
       role="status"
       aria-labelledby="budget-alerts"
       data-testid="budget-alerts"
-      className="flex flex-col gap-3 rounded-lg border border-foreground/15 p-5"
+      className="card flex flex-col gap-3 p-5"
     >
-      <h2 id="budget-alerts" className="flex items-center gap-2 font-medium">
+      <h2 id="budget-alerts" className="section-title flex items-center gap-2">
         <BudgetStatusIcon status={over > 0 ? "over" : "warning"} />
         {alerts.length === 1
           ? "1 project needs attention"
@@ -31,7 +31,9 @@ export function BudgetAlerts({ projects }: { projects: ProjectSpend[] }) {
           <li
             key={project.id}
             data-budget-status={status}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1"
+            className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 ${
+              status === "over" ? "banner-danger" : "banner-warning"
+            }`}
           >
             <span className="inline-flex items-center gap-1.5 font-medium">
               <BudgetStatusIcon status={status} />
@@ -44,7 +46,7 @@ export function BudgetAlerts({ projects }: { projects: ProjectSpend[] }) {
               {project.name}
             </Link>
             {utilization.hasBudget && (
-              <span className="text-foreground/70 tabular-nums">
+              <span className="tabular-nums opacity-90">
                 {formatMicrosUsd(utilization.spentMicros, formatUsd)} of{" "}
                 {formatMicrosUsd(utilization.budgetMicros, formatUsd)}
                 {utilization.usedPermille !== null &&

@@ -39,14 +39,14 @@ export default async function EndPricePage({
     <DashboardShell user={user} current="/prices">
       <div className="flex max-w-3xl flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <Link href="/prices" className="text-sm text-foreground/60 underline">
+          <Link href="/prices" className="text-sm text-secondary underline">
             Prices
           </Link>
-          <h1 className="text-3xl font-semibold tracking-tight">
+          <h1 className="page-title">
             End the price for <span className="font-mono">{price.model}</span>
           </h1>
         </div>
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <p className="max-w-2xl text-sm text-secondary">
           {price.provider}: {formatRate(price.inputPerMTokUsd)} input,{" "}
           {formatRate(price.outputPerMTokUsd)} output per million tokens, from{" "}
           {utcDateTime.format(price.effectiveFrom)} UTC

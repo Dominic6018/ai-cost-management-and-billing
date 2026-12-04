@@ -17,23 +17,20 @@ export function PlanForm({ action }: { action: Action }) {
   return (
     <section
       aria-labelledby="add-plan-heading"
-      className="flex flex-col gap-4 rounded-lg border border-foreground/10 p-5"
+      className="flex flex-col gap-4 card p-5"
     >
       <div className="flex flex-col gap-1">
-        <h2 id="add-plan-heading" className="text-lg font-semibold">
+        <h2 id="add-plan-heading" className="section-title">
           Add a plan
         </h2>
-        <p className="text-sm text-foreground/60">
+        <p className="text-sm text-secondary">
           Plans can&apos;t be changed once added, so customers&apos; past months
           always match what they were billed. To change terms, add a new plan
           and move customers to it.
         </p>
       </div>
       {added && (
-        <p
-          role="status"
-          className="rounded-md border border-green-700/40 px-3 py-2 text-sm"
-        >
+        <p role="status" className="banner-success px-3 py-2 text-sm">
           {`Added the ${added.name} plan (${added.slug}).`}
         </p>
       )}
@@ -98,7 +95,7 @@ export function PlanForm({ action }: { action: Action }) {
           <button
             type="submit"
             disabled={pending}
-            className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+            className="btn btn-primary px-4 py-2 disabled:opacity-60"
           >
             {pending ? "Adding…" : "Add plan"}
           </button>

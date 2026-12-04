@@ -48,13 +48,11 @@ export default async function ApiKeysPage({
   return (
     <DashboardShell user={user} current="/projects">
       <div className="flex flex-col gap-1">
-        <Link href="/projects" className="text-sm text-foreground/60 underline">
+        <Link href="/projects" className="text-sm text-secondary underline">
           Projects
         </Link>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          API keys for {project.name}
-        </h1>
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <h1 className="page-title">API keys for {project.name}</h1>
+        <p className="max-w-2xl text-sm text-secondary">
           Your code sends usage for{" "}
           <span className="font-mono">{project.slug}</span> with one of these
           keys. Only a key&apos;s prefix and a hash of it are kept, so a key is
@@ -67,17 +65,17 @@ export default async function ApiKeysPage({
       <ApiKeyForm action={createApiKeyAction.bind(null, project.id)} />
 
       <section className="flex flex-col gap-3" aria-labelledby="keys-heading">
-        <h2 id="keys-heading" className="text-lg font-semibold">
+        <h2 id="keys-heading" className="section-title">
           Keys
         </h2>
         {keys.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-foreground/20 p-8 text-center text-foreground/70">
+          <p className="empty-state p-8 text-center text-secondary">
             No keys yet. Create one above to start sending usage.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-foreground/10">
+          <div className="card overflow-x-auto">
             <table className="w-full min-w-[44rem] text-left text-sm">
-              <thead className="border-b border-foreground/10 text-foreground/60">
+              <thead className="border-b border-line">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Name
@@ -103,10 +101,10 @@ export default async function ApiKeysPage({
                 {keys.map((key) => (
                   <tr
                     key={key.id}
-                    className="border-b border-foreground/10 last:border-0"
+                    className="border-b border-line last:border-0"
                   >
                     <td className="px-4 py-3 font-medium">{key.name}</td>
-                    <td className="px-4 py-3 font-mono text-foreground/80">
+                    <td className="px-4 py-3 font-mono text-secondary">
                       {key.keyPrefix}
                     </td>
                     <td className="px-4 py-3">
@@ -120,7 +118,7 @@ export default async function ApiKeysPage({
                     </td>
                     <td className="px-4 py-3 text-right">
                       {key.revokedAt ? (
-                        <span className="text-foreground/60">
+                        <span className="text-secondary">
                           Revoked {when(key.revokedAt)}
                         </span>
                       ) : (
@@ -134,7 +132,7 @@ export default async function ApiKeysPage({
                           <button
                             type="submit"
                             aria-label={`Revoke ${key.name} (${key.keyPrefix})`}
-                            className="text-red-700 underline dark:text-red-400"
+                            className="text-danger underline"
                           >
                             Revoke
                           </button>

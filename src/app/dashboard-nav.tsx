@@ -46,7 +46,7 @@ function Icon({ name }: { name: string }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+      className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2"
     >
       {ICONS[name]}
     </svg>
@@ -58,7 +58,7 @@ export function BrandMark() {
   return (
     <span className="flex items-center gap-2.5">
       <svg viewBox="0 0 28 28" aria-hidden="true" className="size-7 shrink-0">
-        <rect width="28" height="28" rx="7" className="fill-accent" />
+        <rect width="28" height="28" rx="7" className="fill-brand" />
         <path
           d="M7.5 18.5a6.5 6.5 0 0 1 13 0M14 18.5l3.5-4"
           fill="none"
@@ -97,7 +97,7 @@ export function DashboardNav({
   const sections = navigationFor(user, current);
   return (
     <aside
-      className="flex flex-col border-b border-foreground/10 bg-surface lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0"
+      className="flex flex-col border-b border-line bg-card lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:border-r lg:border-b-0"
       data-testid="dashboard-nav"
     >
       <div className="flex items-center justify-between px-4 py-3 lg:px-5 lg:pt-6 lg:pb-5">
@@ -106,7 +106,7 @@ export function DashboardNav({
         </Link>
         <label
           htmlFor="dashboard-menu"
-          className="cursor-pointer rounded-md border border-foreground/15 px-3 py-1.5 text-sm lg:hidden"
+          className="btn btn-secondary cursor-pointer px-3 py-1.5 lg:hidden"
         >
           Menu
         </label>
@@ -129,17 +129,17 @@ export function DashboardNav({
                   <Link
                     href={section.links[0].href}
                     aria-current={section.active ? "page" : undefined}
-                    className={`block rounded-md py-2 pr-3 pl-9 transition-colors ${
+                    className={`block rounded-lg py-2 pr-3 pl-10 transition-colors ${
                       section.active
-                        ? "bg-foreground/[0.06] font-medium text-foreground"
-                        : "text-foreground/70 hover:bg-foreground/[0.04] hover:text-foreground"
+                        ? "bg-nav-active font-medium text-nav-active-text"
+                        : "text-secondary hover:bg-subtle hover:text-foreground"
                     }`}
                   >
                     {section.label}
                   </Link>
                   <span
                     className={
-                      section.active ? "text-accent" : "text-foreground/50"
+                      section.active ? "text-nav-active-text" : "text-muted"
                     }
                   >
                     <Icon name={section.label} />
@@ -148,7 +148,7 @@ export function DashboardNav({
                 {section.active && section.links.length > 1 && (
                   <ul
                     aria-label={section.label}
-                    className="mt-0.5 mb-1 ml-[1.4rem] flex flex-col gap-0.5 border-l border-foreground/10 pl-3"
+                    className="mt-1 mb-1.5 ml-[1.45rem] flex flex-col gap-0.5 border-l border-line pl-3"
                   >
                     {section.links.map((link) => (
                       <li key={link.href}>
@@ -159,8 +159,8 @@ export function DashboardNav({
                           }
                           className={`block rounded-md px-2.5 py-1.5 ${
                             link.href === current
-                              ? "font-medium text-accent"
-                              : "text-foreground/60 hover:text-foreground"
+                              ? "font-medium text-nav-active-text"
+                              : "text-secondary hover:text-foreground"
                           }`}
                         >
                           {link.label}
@@ -175,11 +175,11 @@ export function DashboardNav({
         </nav>
         <form
           action={logoutAction}
-          className="flex items-center gap-3 border-t border-foreground/10 px-4 py-4"
+          className="flex items-center gap-3 border-t border-line px-4 py-4"
         >
           <span
             aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent/15 text-sm font-semibold text-accent uppercase"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-strong uppercase"
           >
             {user.email.charAt(0)}
           </span>
@@ -187,13 +187,13 @@ export function DashboardNav({
             <span className="truncate text-sm" title={user.email}>
               {user.email}
             </span>
-            <span className="text-xs text-foreground/60">
+            <span className="text-xs text-secondary">
               {ROLE_LABELS[user.role]}
             </span>
           </span>
           <button
             type="submit"
-            className="rounded-md px-2 py-1 text-xs text-foreground/70 hover:bg-foreground/[0.06] hover:text-foreground"
+            className="rounded-md px-2 py-1 text-xs text-secondary hover:bg-subtle hover:text-foreground"
           >
             Sign out
           </button>

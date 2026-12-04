@@ -46,8 +46,8 @@ export default async function PortalLinksPage({
   return (
     <DashboardShell user={user} current="/revenue/portal">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Portal links</h1>
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <h1 className="page-title">Portal links</h1>
+        <p className="max-w-2xl text-sm text-secondary">
           A portal link lets one billing customer read their own statement
           without an account: what they owe, their plan and fee, credit left,
           and each entry with its description. It never shows your AI API cost,
@@ -61,8 +61,8 @@ export default async function PortalLinksPage({
           role={status.tone === "error" ? "alert" : "status"}
           className={
             status.tone === "error"
-              ? "rounded-md border border-red-600/40 px-3 py-2 text-sm text-red-700 dark:text-red-400"
-              : "rounded-md border border-green-700/40 px-3 py-2 text-sm"
+              ? "banner-danger px-3 py-2 text-sm"
+              : "banner-success px-3 py-2 text-sm"
           }
         >
           {status.text}
@@ -70,7 +70,7 @@ export default async function PortalLinksPage({
       )}
 
       {customers.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-foreground/20 p-8 text-center text-foreground/70">
+        <p className="empty-state p-8 text-center text-secondary">
           No billing customers yet. Add one with{" "}
           <code className="font-mono">npm run billing -- customer-add</code>.
         </p>
@@ -85,15 +85,15 @@ export default async function PortalLinksPage({
       )}
 
       <section className="flex flex-col gap-3" aria-labelledby="links-heading">
-        <h2 id="links-heading" className="text-lg font-semibold">
+        <h2 id="links-heading" className="section-title">
           Working links
         </h2>
         {links.length === 0 ? (
-          <p className="text-sm text-foreground/70">None.</p>
+          <p className="text-sm text-secondary">None.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-foreground/10">
+          <div className="card overflow-x-auto">
             <table className="w-full min-w-[40rem] text-left text-sm">
-              <thead className="border-b border-foreground/10 text-foreground/60">
+              <thead className="border-b border-line">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Customer
@@ -116,15 +116,15 @@ export default async function PortalLinksPage({
                 {links.map((link) => (
                   <tr
                     key={link.id}
-                    className="border-b border-foreground/10 last:border-0"
+                    className="border-b border-line last:border-0"
                   >
                     <td className="px-4 py-3 font-medium">
                       {link.customer.name}{" "}
-                      <span className="font-mono text-xs text-foreground/60">
+                      <span className="font-mono text-xs text-secondary">
                         {link.customer.externalId}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-foreground/70">
+                    <td className="px-4 py-3 text-secondary">
                       {link.createdBy}
                     </td>
                     <td className="px-4 py-3 tabular-nums">
@@ -141,7 +141,7 @@ export default async function PortalLinksPage({
                           type="submit"
                           aria-label={`Revoke the portal link for ${link.customer.externalId} made ${utcDate.format(link.createdAt)}`}
                           data-link-id={link.id}
-                          className="text-red-700 underline dark:text-red-400"
+                          className="text-danger underline"
                         >
                           Revoke
                         </button>

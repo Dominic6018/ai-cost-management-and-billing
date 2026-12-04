@@ -46,8 +46,7 @@ const utcTime = new Intl.DateTimeFormat("en-US", {
 });
 
 const count = (n: number) => n.toLocaleString("en-US");
-const fieldClass =
-  "rounded-md border border-foreground/20 bg-background px-2 py-1 text-sm";
+const fieldClass = "input px-2 py-1 text-sm";
 
 /** Each attribution value links to the events that share it. */
 function AttributionCell({
@@ -60,18 +59,18 @@ function AttributionCell({
   const values = ATTRIBUTION_FIELDS.filter(({ key }) => event[key]);
   const tags = Object.entries(event.tags ?? {});
   if (values.length === 0 && tags.length === 0) {
-    return <span className="text-foreground/50">—</span>;
+    return <span className="text-muted">—</span>;
   }
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-2">
       {values.map(({ key, label }) => (
         <div key={key} className="contents">
-          <dt className="text-foreground/60">{label}</dt>
+          <dt className="text-secondary">{label}</dt>
           <dd className="max-w-40 truncate font-mono">
             <Link
               href={`/usage${usageQuery({ ...filters, [key]: event[key] })}`}
               title={`Show events for this ${label.toLowerCase()}`}
-              className="underline decoration-foreground/30"
+              className="underline decoration-line-strong"
             >
               {event[key]}
             </Link>
@@ -80,12 +79,12 @@ function AttributionCell({
       ))}
       {tags.map(([key, value]) => (
         <div key={`tag:${key}`} className="contents">
-          <dt className="max-w-24 truncate text-foreground/60">{key}</dt>
+          <dt className="max-w-24 truncate text-secondary">{key}</dt>
           <dd className="max-w-40 truncate font-mono">
             <Link
               href={`/usage${usageQuery({ ...filters, tag: { key, value } })}`}
               title="Show events with this tag"
-              className="underline decoration-foreground/30"
+              className="underline decoration-line-strong"
             >
               {value}
             </Link>
@@ -117,9 +116,7 @@ export default async function UsagePage({
     <DashboardShell user={user} current="/usage">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold tracking-tight">
-            Usage events
-          </h1>
+          <h1 className="page-title">Usage events</h1>
         </div>
       </header>
 
@@ -129,7 +126,7 @@ export default async function UsagePage({
         className="flex flex-wrap items-end gap-x-4 gap-y-3 text-sm"
       >
         <label className="flex flex-col gap-1">
-          <span className="text-foreground/70">Project</span>
+          <span className="text-secondary">Project</span>
           <select
             name="project"
             defaultValue={filters.projectId ?? ""}
@@ -144,7 +141,7 @@ export default async function UsagePage({
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-foreground/70">Provider</span>
+          <span className="text-secondary">Provider</span>
           <select
             name="provider"
             defaultValue={filters.provider ?? ""}
@@ -159,7 +156,7 @@ export default async function UsagePage({
           </select>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-foreground/70">Model</span>
+          <span className="text-secondary">Model</span>
           <input
             name="model"
             list="models"
@@ -176,7 +173,7 @@ export default async function UsagePage({
         </label>
         {ATTRIBUTION_FIELDS.map(({ key, param, label }) => (
           <label key={key} className="flex flex-col gap-1">
-            <span className="text-foreground/70">{label}</span>
+            <span className="text-secondary">{label}</span>
             <input
               name={param}
               defaultValue={filters[key] ?? ""}
@@ -188,7 +185,7 @@ export default async function UsagePage({
           </label>
         ))}
         <label className="flex flex-col gap-1">
-          <span className="text-foreground/70">Tag</span>
+          <span className="text-secondary">Tag</span>
           <input
             name="tag"
             defaultValue={filters.tag ? formatTagFilter(filters.tag) : ""}
@@ -198,7 +195,7 @@ export default async function UsagePage({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-foreground/70">From (UTC)</span>
+          <span className="text-secondary">From (UTC)</span>
           <input
             type="date"
             name="from"
@@ -207,7 +204,7 @@ export default async function UsagePage({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-foreground/70">To (UTC)</span>
+          <span className="text-secondary">To (UTC)</span>
           <input
             type="date"
             name="to"
@@ -216,28 +213,25 @@ export default async function UsagePage({
           />
         </label>
         <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            className="rounded-md bg-foreground px-3 py-1.5 font-medium text-background"
-          >
+          <button type="submit" className="btn btn-primary px-3 py-1.5">
             Apply
           </button>
           {isFiltered && (
-            <Link href="/usage" className="text-foreground/70 underline">
+            <Link href="/usage" className="text-secondary underline">
               Clear
             </Link>
           )}
           {/* Every matching event, not only this page; a download, so not Link. */}
           <a
             href={`/usage/export${exportQuery}`}
-            className="text-foreground/70 underline"
+            className="text-secondary underline"
             data-testid="usage-csv"
           >
             Download CSV
           </a>
           <a
             href={`/usage/export${exportQuery ? `${exportQuery}&` : "?"}format=focus`}
-            className="text-foreground/70 underline"
+            className="text-secondary underline"
             title="FOCUS 1.4 cost and usage data, for FinOps tools"
             data-testid="usage-focus"
           >
@@ -247,18 +241,18 @@ export default async function UsagePage({
       </form>
 
       {page.rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-foreground/20 p-8 text-center text-foreground/70">
+        <p className="empty-state p-8 text-center text-secondary">
           {isFiltered || cursor
             ? "No usage events match these filters."
             : "No usage recorded yet. Send usage to POST /api/usage to see it here."}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table
             className="w-full min-w-[72rem] text-left text-sm"
             data-testid="usage-events"
           >
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 {[
                   "Time (UTC)",
@@ -286,7 +280,7 @@ export default async function UsagePage({
               {page.rows.map((event) => (
                 <tr
                   key={event.id}
-                  className="border-b border-foreground/10 last:border-0"
+                  className="border-b border-line last:border-0"
                 >
                   <td className="whitespace-nowrap px-3 py-2">
                     <time dateTime={event.occurredAt.toISOString()}>
@@ -310,7 +304,7 @@ export default async function UsagePage({
                   <td className="px-3 py-2 text-right font-medium">
                     {event.costUsd === null ? (
                       <span
-                        className="font-normal text-foreground/60"
+                        className="font-normal text-secondary"
                         title="No price for this model yet; not in any total"
                       >
                         Unpriced
@@ -322,7 +316,7 @@ export default async function UsagePage({
                   <td className="px-3 py-2 text-xs">
                     <AttributionCell event={event} filters={withoutCursor} />
                   </td>
-                  <td className="max-w-48 truncate px-3 py-2 font-mono text-xs text-foreground/70">
+                  <td className="max-w-48 truncate px-3 py-2 font-mono text-xs text-secondary">
                     {event.requestId ?? "—"}
                   </td>
                 </tr>

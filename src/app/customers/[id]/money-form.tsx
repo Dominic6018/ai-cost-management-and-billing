@@ -34,18 +34,12 @@ export function MoneyForm({
   return (
     <div className="flex flex-col gap-3">
       {message && (
-        <p
-          role="status"
-          className="rounded-md border border-green-700/40 px-3 py-2 text-sm"
-        >
+        <p role="status" className="banner-success px-3 py-2 text-sm">
           {message}
         </p>
       )}
       {formError && (
-        <p
-          role="alert"
-          className="rounded-md border border-red-600/40 px-3 py-2 text-sm text-red-700 dark:text-red-400"
-        >
+        <p role="alert" className="banner-danger px-3 py-2 text-sm">
           {formError}
         </p>
       )}
@@ -101,7 +95,7 @@ export function MoneyForm({
         <button
           type="submit"
           disabled={pending}
-          className="mt-7 rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+          className="mt-7 btn btn-primary px-4 py-2 disabled:opacity-60"
         >
           {pending ? "Saving…" : credit ? "Grant credit" : "Record adjustment"}
         </button>

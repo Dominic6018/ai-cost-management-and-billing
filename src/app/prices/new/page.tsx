@@ -18,12 +18,12 @@ export default async function NewPricePage() {
     <DashboardShell user={user} current="/prices">
       <div className="flex max-w-3xl flex-col gap-6">
         <div className="flex flex-col gap-1">
-          <Link href="/prices" className="text-sm text-foreground/60 underline">
+          <Link href="/prices" className="text-sm text-secondary underline">
             Prices
           </Link>
-          <h1 className="text-3xl font-semibold tracking-tight">Add a price</h1>
+          <h1 className="page-title">Add a price</h1>
         </div>
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <p className="max-w-2xl text-sm text-secondary">
           Rates are USD per million tokens, copied exactly from the
           provider&apos;s pricing page. A new price ends the model&apos;s
           earlier price where it starts. Usage already recorded keeps its cost;

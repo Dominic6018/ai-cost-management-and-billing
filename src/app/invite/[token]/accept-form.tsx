@@ -9,8 +9,8 @@ type Action = (
 ) => Promise<AcceptFormState>;
 
 const inputClass =
-  "w-full rounded-md border border-foreground/20 bg-background px-3 py-2 " +
-  "text-foreground outline-none focus:border-foreground/60";
+  "w-full input px-3 py-2 " +
+  "text-foreground outline-none focus:border-accent";
 
 export function AcceptForm({
   action,
@@ -31,7 +31,7 @@ export function AcceptForm({
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {state.error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {state.error}
         </p>
       )}
@@ -58,7 +58,7 @@ export function AcceptForm({
           aria-describedby="password-hint"
           className={inputClass}
         />
-        <p id="password-hint" className="text-xs text-foreground/60">
+        <p id="password-hint" className="text-xs text-secondary">
           At least {minLength} characters.
         </p>
       </div>
@@ -78,7 +78,7 @@ export function AcceptForm({
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+        className="btn btn-primary px-4 py-2 disabled:opacity-60"
       >
         {pending ? submitting : submit}
       </button>

@@ -46,9 +46,9 @@ export default async function IngestionPage() {
   return (
     <DashboardShell user={user} current="/ingestion">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Ingestion</h1>
+        <h1 className="page-title">Ingestion</h1>
       </div>
-      <p className="max-w-3xl text-sm text-foreground/70">
+      <p className="max-w-3xl text-sm text-secondary">
         What each project sent through <code>POST /api/usage</code> and
         OpenTelemetry over the last {DAYS} days (UTC), by outcome. Conflicts and
         invalid requests mean usage that wasn&apos;t stored; unpriced events are
@@ -56,11 +56,11 @@ export default async function IngestionPage() {
         unknown key aren&apos;t counted here.
       </p>
       {rows.length === 0 ? (
-        <p className="text-foreground/60">Nothing received in this period.</p>
+        <p className="text-secondary">Nothing received in this period.</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Day
@@ -84,7 +84,7 @@ export default async function IngestionPage() {
               {rows.map((row) => (
                 <tr
                   key={`${row.day}|${row.projectId}`}
-                  className="border-b border-foreground/10 last:border-0"
+                  className="border-b border-line last:border-0"
                 >
                   <td className="px-4 py-3 whitespace-nowrap tabular-nums">
                     {row.day}
@@ -96,7 +96,7 @@ export default async function IngestionPage() {
                       className={`px-4 py-3 text-right tabular-nums ${
                         (c.key === "conflict" || c.key === "invalid") &&
                         row[c.key] > 0
-                          ? "font-medium text-red-600 dark:text-red-400"
+                          ? "font-medium text-danger "
                           : ""
                       }`}
                     >

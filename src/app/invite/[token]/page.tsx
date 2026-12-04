@@ -29,14 +29,14 @@ export default async function InvitePage({
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4 py-12">
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-foreground/60">{PRODUCT_NAME}</p>
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <p className="text-sm text-secondary">{PRODUCT_NAME}</p>
+        <h1 className="page-title">
           {usable ? `Join ${usable.organizationName}` : "Invitation"}
         </h1>
       </div>
       {usable ? (
         <>
-          <p className="text-sm text-foreground/70">
+          <p className="text-sm text-secondary">
             {usable.invitation.invitedByLabel} invited{" "}
             <span className="font-medium text-foreground">
               {usable.invitation.email}

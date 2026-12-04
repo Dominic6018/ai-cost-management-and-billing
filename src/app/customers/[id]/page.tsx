@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { randomUUID } from "node:crypto";
 import { DashboardShell } from "../../dashboard-shell";
+import { IconTile } from "../../kpi-card";
 import { db } from "@/db";
 import { listBillingCustomers, listLedgerEntries } from "@/db/billing";
 import { listCreditGrants, usableCredit } from "@/db/billing-credits";
@@ -79,13 +80,11 @@ export default async function CustomerPage({
   return (
     <DashboardShell user={user} current="/customers">
       <div className="flex flex-col gap-2">
-        <Link href="/customers" className="text-sm text-foreground/60">
+        <Link href="/customers" className="text-sm text-secondary">
           ← Customers
         </Link>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {customer.name}
-        </h1>
-        <p className="text-sm text-foreground/60">
+        <h1 className="page-title">{customer.name}</h1>
+        <p className="text-sm text-secondary">
           {customer.externalId}
           {" · "}
           {customer.email ?? "No invoice email"}
@@ -95,20 +94,21 @@ export default async function CustomerPage({
       </div>
 
       <dl className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-lg border border-foreground/10 p-4">
-          <dt className="text-sm text-foreground/60">
+        <div className="card relative p-5 pl-[70px]">
+          <dt className="kpi-label">
+            <IconTile icon="wallet" className="absolute top-5 left-5" />
             {balance < 0n ? "You owe them" : "Balance"}
           </dt>
-          <dd
-            className="text-2xl font-semibold tabular-nums"
-            data-testid="customer-balance"
-          >
+          <dd className="kpi-value" data-testid="customer-balance">
             {formatStatementUsd(balance < 0n ? -balance : balance)}
           </dd>
         </div>
-        <div className="rounded-lg border border-foreground/10 p-4">
-          <dt className="text-sm text-foreground/60">Usable credit</dt>
-          <dd className="text-2xl font-semibold tabular-nums">
+        <div className="card relative p-5 pl-[70px]">
+          <dt className="kpi-label">
+            <IconTile icon="gift" className="absolute top-5 left-5" />
+            Usable credit
+          </dt>
+          <dd className="kpi-value">
             {formatStatementUsd(usableCredit(grants))}
           </dd>
         </div>
@@ -116,10 +116,10 @@ export default async function CustomerPage({
 
       <section aria-labelledby="ledger-heading" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 id="ledger-heading" className="text-xl font-semibold">
+          <h2 id="ledger-heading" className="section-title">
             Ledger
           </h2>
-          <p className="max-w-2xl text-sm text-foreground/60">
+          <p className="max-w-2xl text-sm text-secondary">
             Everything they&apos;ve been billed and paid, newest first. Entries
             are never changed or deleted: a mistake is put right with a
             correction that reverses it.
@@ -133,13 +133,13 @@ export default async function CustomerPage({
           />
         )}
         {entries.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-foreground/20 p-6 text-center text-sm text-foreground/70">
+          <p className="empty-state p-6 text-center text-sm text-secondary">
             No entries yet.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-foreground/10">
+          <div className="card overflow-x-auto">
             <table className="w-full min-w-[48rem] text-left text-sm">
-              <thead className="border-b border-foreground/10 text-foreground/60">
+              <thead className="border-b border-line">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Date
@@ -167,7 +167,7 @@ export default async function CustomerPage({
                 {entries.map((entry) => (
                   <tr
                     key={entry.id}
-                    className="border-b border-foreground/10 last:border-0"
+                    className="border-b border-line last:border-0"
                   >
                     <td className="px-4 py-3 tabular-nums">
                       {utcDate.format(entry.createdAt)}
@@ -179,14 +179,14 @@ export default async function CustomerPage({
                     <td className="px-4 py-3 text-right tabular-nums">
                       {usd(entry.amountUsd)}
                     </td>
-                    <td className="px-4 py-3 text-foreground/60">
+                    <td className="px-4 py-3 text-secondary">
                       {entry.createdBy}
                     </td>
                     {canManage && (
                       <td className="px-4 py-3">
                         {REVERSIBLE.has(entry.kind) &&
                           (reversed.has(entry.id) ? (
-                            <span className="text-xs text-foreground/60">
+                            <span className="text-xs text-secondary">
                               Reversed
                             </span>
                           ) : (
@@ -213,10 +213,10 @@ export default async function CustomerPage({
 
       <section aria-labelledby="credit-heading" className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
-          <h2 id="credit-heading" className="text-xl font-semibold">
+          <h2 id="credit-heading" className="section-title">
             Prepaid credit
           </h2>
-          <p className="max-w-2xl text-sm text-foreground/60">
+          <p className="max-w-2xl text-sm text-secondary">
             Credit they&apos;ve paid in advance. It pays what they owe when
             credit is applied, soonest-expiring first; refunding withdraws
             what&apos;s left of a grant.
@@ -230,13 +230,13 @@ export default async function CustomerPage({
           />
         )}
         {grants.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-foreground/20 p-6 text-center text-sm text-foreground/70">
+          <p className="empty-state p-6 text-center text-sm text-secondary">
             No credit yet.
           </p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-foreground/10">
+          <div className="card overflow-x-auto">
             <table className="w-full min-w-[48rem] text-left text-sm">
-              <thead className="border-b border-foreground/10 text-foreground/60">
+              <thead className="border-b border-line">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Granted
@@ -268,7 +268,7 @@ export default async function CustomerPage({
                   ({ grant, usedMicros, remainingMicros, expired }) => (
                     <tr
                       key={grant.id}
-                      className="border-b border-foreground/10 last:border-0"
+                      className="border-b border-line last:border-0"
                     >
                       <td className="px-4 py-3 tabular-nums">
                         {utcDate.format(grant.createdAt)}

@@ -37,24 +37,24 @@ export function CustomerEmailForm({
           defaultValue={state.value}
           placeholder="billing@example.com"
           aria-invalid={state.error ? true : undefined}
-          className="w-56 rounded-md border border-foreground/20 bg-background px-2 py-1 text-sm aria-[invalid=true]:border-red-600"
+          className="w-56 input px-2 py-1 text-sm aria-[invalid=true]:border-danger-icon"
         />
         <button
           type="submit"
           disabled={pending}
           aria-label={`Save the invoice email for ${customer}`}
-          className="rounded-md border border-foreground/20 px-2 py-1 text-sm disabled:opacity-60"
+          className="btn btn-secondary px-2.5 py-1 text-sm"
         >
           {pending ? "Saving…" : "Save"}
         </button>
       </div>
       {state.error ? (
-        <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+        <p role="alert" className="text-xs text-danger">
           {state.error}
         </p>
       ) : (
         state.saved && (
-          <p role="status" className="text-xs text-foreground/60">
+          <p role="status" className="text-xs text-secondary">
             Saved
           </p>
         )
