@@ -226,11 +226,6 @@ try {
     });
     for (const [name, pathname] of PAGES) {
       await open(resolve(pathname));
-      // Routes stream in behind a loading skeleton; wait for the page itself.
-      await waitFor(
-        `!document.querySelector('[role="status"][aria-label="Loading"]')`,
-        `${name} to finish loading`,
-      );
       await evaluate(`document.fonts.ready.then(() => true)`);
       // The dev server's floating indicator isn't part of the app.
       await evaluate(

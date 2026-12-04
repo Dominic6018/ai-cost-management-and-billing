@@ -101,7 +101,6 @@ Figures use tabular numerals throughout (`table` sets them by default).
 | `badge badge-accent / -neutral / -warning / -danger / -info` | Soft pills for states such as Current, Scheduled, Recheck, Over budget.                                                               |
 | `banner-warning / -danger / -success`                        | Soft tinted rows for budget alerts, unpriced usage, errors and confirmations, with an icon.                                           |
 | `segmented`                                                  | A segmented control; the chosen option is a green pill.                                                                               |
-| `skeleton`                                                   | A loading placeholder (still under reduced motion).                                                                                   |
 
 - **KPI cards:** an icon tile, the label, the value, and a line of
   context beneath (the period it covers, or the forecast range).
@@ -109,9 +108,10 @@ Figures use tabular numerals throughout (`table` sets them by default).
   100% or more, with a badge naming the state.
 - **Tables:** no vertical lines, light horizontal dividers, a subtle
   header row, numbers right-aligned.
-- **Loading:** dashboard routes show the shell with skeleton cards
-  (`src/app/dashboard-skeleton.tsx`). **Errors:** `src/app/error.tsx`, a
-  card with a retry button.
+- **Errors:** `src/app/error.tsx`, a card with a retry button. There are
+  no route-level loading skeletons: a `loading.tsx` makes Next stream a
+  200 before the page's sign-in check, so signed-out visitors would get
+  a client-side redirect instead of a 307.
 
 ## Charts
 
