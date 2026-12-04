@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { modelPricing, projects } from "../schema";
-import { sampleProjects, seedPrices } from "./data";
+import { modelPricing, modelUnitPricing, projects } from "../schema";
+import { sampleProjects, seedPrices, seedUnitPrices } from "./data";
 
 /** Any Drizzle Postgres database, so the CLI and tests can pass their own. */
 type Database = Pick<PgDatabase<PgQueryResultHKT>, "insert">;
@@ -9,6 +9,7 @@ type Database = Pick<PgDatabase<PgQueryResultHKT>, "insert">;
 export interface SeedResult {
   projectsInserted: number;
   pricesInserted: number;
+  unitPricesInserted: number;
   /**
    * Existing prices given the source, check date, 1-hour cache-write
    * rates or batch multiplier they were missing.
@@ -23,7 +24,8 @@ export interface SeedResult {
  * without a source, a check date, a 1-hour cache-write rate or a batch
  * multiplier the seed has gets the seed's, filling only what's missing, so
  * databases seeded before those columns existed catch up. Recorded values
- * aren't changed.
+ * aren't changed. Seed unit prices are only inserted: one already there
+ * (by provider, model, tier, unit, image tier and start time) is kept.
  */
 export async function seed(db: Database): Promise<SeedResult> {
   const insertedProjects = await db
@@ -94,10 +96,39 @@ export async function seed(db: Database): Promise<SeedResult> {
     // xmax is 0 for a row this statement inserted, and set for one it updated.
     .returning({ inserted: sql<boolean>`(xmax = 0)` });
 
+  const insertedUnitPrices = await db
+    .insert(modelUnitPricing)
+    .values(
+      seedUnitPrices.map((price) => ({
+        provider: price.provider,
+        model: price.model,
+        serviceTier: price.serviceTier ?? ("standard" as const),
+        unit: price.unit,
+        imageTier: price.imageTier ?? "",
+        rateUsd: price.rateUsd,
+        effectiveFrom: new Date(price.effectiveFrom),
+        effectiveTo: price.effectiveTo ? new Date(price.effectiveTo) : null,
+        sourceUrl: price.source,
+        checkedOn: price.checkedOn,
+      })),
+    )
+    .onConflictDoNothing({
+      target: [
+        modelUnitPricing.provider,
+        modelUnitPricing.model,
+        modelUnitPricing.serviceTier,
+        modelUnitPricing.unit,
+        modelUnitPricing.imageTier,
+        modelUnitPricing.effectiveFrom,
+      ],
+    })
+    .returning({ id: modelUnitPricing.id });
+
   const pricesInserted = upsertedPrices.filter((row) => row.inserted).length;
   return {
     projectsInserted: insertedProjects.length,
     pricesInserted,
+    unitPricesInserted: insertedUnitPrices.length,
     filled: upsertedPrices.length - pricesInserted,
   };
 }
