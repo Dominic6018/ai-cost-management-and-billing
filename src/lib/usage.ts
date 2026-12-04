@@ -2,6 +2,7 @@ import { z } from "zod";
 import { providerEnum, SERVICE_TIERS } from "@/db/schema";
 import { MAX_ATTRIBUTION_LENGTH } from "./attribution";
 import { tagsSchema } from "./tags";
+import { unitsPayloadSchema } from "./units";
 
 /** Largest accepted `metadata` object, measured as serialized JSON. */
 export const MAX_METADATA_BYTES = 8 * 1024;
@@ -25,8 +26,10 @@ export const usagePayloadSchema = z
   .object({
     provider: z.enum(providerEnum.enumValues),
     model: z.string().trim().min(1).max(200),
-    inputTokens: tokenCount,
-    outputTokens: tokenCount,
+    // Required, unless the record has units: an image or a second of compute
+    // may use no tokens at all.
+    inputTokens: tokenCount.optional(),
+    outputTokens: tokenCount.optional(),
     cachedInputTokens: tokenCount.default(0),
     // Anthropic reports these as cache_creation_input_tokens. Like cached
     // tokens, they're part of inputTokens.
@@ -54,6 +57,9 @@ export const usagePayloadSchema = z
     imageOutputTokens: tokenCount.default(0),
     // "batch" for a provider's discounted Batch API (Anthropic: 50%).
     serviceTier: z.enum(SERVICE_TIERS).default("standard"),
+    // Usage priced per unit (images, megapixels, seconds, requests) at the
+    // dated unit rates. There is no cost field: costs only come from rates.
+    units: unitsPayloadSchema.optional(),
     requestId: z.string().trim().min(1).max(200).optional(),
     customerId: attribution,
     userId: attribution,
@@ -74,6 +80,23 @@ export const usagePayloadSchema = z
       .optional(),
   })
   .strict()
+  .superRefine((usage, ctx) => {
+    if (usage.units) return;
+    for (const key of ["inputTokens", "outputTokens"] as const) {
+      if (usage[key] === undefined) {
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${key} is required unless the record has units`,
+        });
+      }
+    }
+  })
+  .transform((usage) => ({
+    ...usage,
+    inputTokens: usage.inputTokens ?? 0,
+    outputTokens: usage.outputTokens ?? 0,
+  }))
   .refine((usage) => usage.cachedInputTokens <= usage.inputTokens, {
     path: ["cachedInputTokens"],
     message: "cachedInputTokens cannot exceed inputTokens",
@@ -154,7 +177,7 @@ export const usagePayloadSchema = z
     },
   );
 
-export type UsagePayload = z.infer<typeof usagePayloadSchema>;
+export type UsagePayload = z.output<typeof usagePayloadSchema>;
 
 /** A validated request body, with `occurredAt` resolved to a date. */
 export interface ParsedUsage extends Omit<UsagePayload, "occurredAt"> {

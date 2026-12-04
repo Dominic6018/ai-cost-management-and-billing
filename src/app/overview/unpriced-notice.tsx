@@ -8,6 +8,7 @@ const MISSING: Record<UnpricedSummary["models"][number]["reason"], string> = {
   no_batch_pricing: "no batch price",
   no_audio_pricing: "no audio rates",
   no_web_search_pricing: "no web search price",
+  no_unit_pricing: "no unit price",
 };
 
 /** Usage kept without a price, which no total on the page includes. */

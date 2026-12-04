@@ -3,7 +3,12 @@
  * amounts only, never passwords, hashes, API keys or session tokens.
  */
 
-import type { AuditAction, ModelPricing, Project } from "@/db/schema";
+import type {
+  AuditAction,
+  ModelPricing,
+  ModelUnitPricing,
+  Project,
+} from "@/db/schema";
 
 export type AuditDetails = Record<string, unknown>;
 
@@ -51,6 +56,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "billing.customer_email_set": "Set billing customer's email",
   "account.password_reset_link_created": "Made password reset link",
   "billing.portal_link_revoked": "Revoked portal link",
+  "unit_price.added": "Added unit price",
+  "unit_price.ended": "Ended unit price",
 };
 
 const PROJECT_FIELDS = [
@@ -216,6 +223,33 @@ export function priceEndedEntry(price: ModelPricing): AuditEntry {
   return {
     action: "price.ended",
     target: priceTarget(price),
+    details: {
+      endsAt: price.effectiveTo?.toISOString() ?? null,
+      source: price.endSourceUrl,
+    },
+  };
+}
+
+const unitPriceTarget = (price: ModelUnitPricing) =>
+  `${price.provider} ${price.model} (${price.serviceTier}) per ${price.unit}` +
+  (price.imageTier ? ` · ${price.imageTier}` : "");
+
+export function unitPriceAddedEntry(price: ModelUnitPricing): AuditEntry {
+  return {
+    action: "unit_price.added",
+    target: unitPriceTarget(price),
+    details: {
+      effectiveFrom: price.effectiveFrom.toISOString(),
+      rateUsd: price.rateUsd,
+      source: price.sourceUrl,
+    },
+  };
+}
+
+export function unitPriceEndedEntry(price: ModelUnitPricing): AuditEntry {
+  return {
+    action: "unit_price.ended",
+    target: unitPriceTarget(price),
     details: {
       endsAt: price.effectiveTo?.toISOString() ?? null,
       source: price.endSourceUrl,
