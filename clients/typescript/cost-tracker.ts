@@ -114,11 +114,36 @@ export interface Usage extends Attribution {
   imageInputTokens?: number;
   cachedImageInputTokens?: number;
   imageOutputTokens?: number;
+  /**
+   * Usage priced per unit rather than per token, such as generated images.
+   * Each unit needs a unit price for the model on the Prices page; without
+   * one the request is stored unpriced. Send 0 for inputTokens and
+   * outputTokens when a request used no tokens. There is no cost field:
+   * MeterVanta prices units itself.
+   */
+  units?: Units;
   /** The provider's ID for the request; makes retries safe. */
   requestId?: string;
   occurredAt?: string | Date;
   metadata?: Record<string, unknown>;
   tags?: Tags;
+}
+
+/** Per-unit usage: a small, fixed set of units. */
+export interface Units {
+  /** Images generated. */
+  images?: number;
+  /**
+   * The size or quality the images are priced at, as named on the unit
+   * price, e.g. "1024x1024-hd". Lowercase letters, digits, ".", "_", "-".
+   */
+  imageTier?: string;
+  /** Megapixels generated or processed; up to 6 decimals. */
+  megapixels?: number;
+  /** Seconds of compute or media, e.g. video or audio; up to 6 decimals. */
+  seconds?: number;
+  /** Requests charged per call. */
+  requests?: number;
 }
 
 /**

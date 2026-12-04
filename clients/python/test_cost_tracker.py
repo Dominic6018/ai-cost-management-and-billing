@@ -22,6 +22,7 @@ from cost_tracker import (
     Reservation,
     RunBudget,
     StreamUsage,
+    Units,
     Usage,
     usage_from_response,
 )
@@ -321,6 +322,20 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(headers["authorization"], "Bearer act_test")
         self.assertEqual(body["requestId"], "req_1")
         self.assertEqual(body["cachedInputTokens"], 0)
+
+    def test_sends_per_unit_usage(self):
+        tracker, transport, _ = make(stored("0.080000"))
+        tracker.record(
+            Usage("openai", "dall-e-3", 0, 0, units=Units(images=1, image_tier="1024x1024-hd", seconds=Decimal("1.5")))
+        )
+        body = transport.calls[0][1]
+        self.assertEqual(body["units"], {"images": 1, "imageTier": "1024x1024-hd", "seconds": 1.5})
+        self.assertEqual((body["inputTokens"], body["outputTokens"]), (0, 0))
+
+    def test_sends_no_units_key_without_units(self):
+        tracker, transport, _ = make(stored())
+        tracker.record(USAGE)
+        self.assertNotIn("units", transport.calls[0][1])
 
     def test_accepts_a_plain_dict(self):
         tracker, transport, _ = make(stored())

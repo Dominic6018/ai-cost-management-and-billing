@@ -1,10 +1,10 @@
 # Cost accounting
 
-How MeterVanta turns a request's token counts into a cost, and how that cost is checked against what the provider billed. It follows one request from the provider's response to the provider's invoice. For the request format see [Recording usage](REFERENCE.md#recording-usage), and for what you bill your own customers see [docs/BILLING.md](BILLING.md).
+How MeterVanta turns a request's token counts, and any images, megapixels, seconds or requests it's billed for, into a cost, and how that cost is checked against what the provider billed. It follows one request from the provider's response to the provider's invoice. For the request format see [Recording usage](REFERENCE.md#recording-usage), and for what you bill your own customers see [docs/BILLING.md](BILLING.md).
 
 The short version:
 
-1. Your code reports the token counts from the provider's response.
+1. Your code reports the token counts from the provider's response, plus any [units](#units-images-megapixels-seconds-and-requests) it's billed per.
 2. The server looks up the price in effect when the request happened.
 3. It computes the cost exactly, rounds it once to the micro-dollar, and stores it with the request.
 4. If no price applies, the request is stored **unpriced**, never at a guessed price.
@@ -23,6 +23,8 @@ The tracker never calls a provider. Your code, or a [client](../clients/typescri
 
 Anthropic's `input_tokens` leaves out cache reads and writes, so they're added back; the other providers already include them. Audio and image tokens, and Anthropic's web searches (`server_tool_use.web_search_requests`), are read the same way. The fields are each a **part** of a total, never added on top of it: cached input is part of `inputTokens`, audio output is part of `outputTokens`, and so on. The server rejects counts that don't add up, such as more cached tokens than input tokens.
 
+Some usage isn't billed in tokens: an image API bills per image, a video model per second. That usage goes in an optional `units` object alongside the token counts; see [Units](#units-images-megapixels-seconds-and-requests).
+
 ## 2. The price
 
 Prices live in `model_pricing`, one row per provider, model and tier, each with the date it starts (`effective_from`), the date it ends (`effective_to`, if any), the source URL it was read from and the day it was checked. `npm run db:seed` loads the [seed prices](REFERENCE.md#seed-prices); admins of the default organization add more at `/prices/new`.
@@ -30,6 +32,7 @@ Prices live in `model_pricing`, one row per provider, model and tier, each with 
 - **Priced as of `occurredAt`.** A request is priced with the row in effect when it **happened**, not when it was reported. Ranges are half-open: a price starting at 2026-12-01T00:00Z applies to a request at exactly that time, and the one it replaces doesn't.
 - **One price at a time.** Adding a price ends the earlier one where the new one starts, so a model's history reads as one price after another.
 - **Tiers have their own rows.** `standard` and `batch` use the standard row (batch at its multiplier). `flex` and `fast` use their own rows, and are never billed at the standard price.
+- **Unit prices are dated the same way.** Per-unit rates live in `model_unit_pricing`, one row per provider, model, tier, unit and image tier, with the same start, end, source URL and check date. Admins add them at `/prices/units/new`.
 
 ## 3. The formula
 
@@ -70,10 +73,37 @@ A Claude Sonnet 5.5 request at the seed prices ($2 input, $0.10 cache reads, $2.
 
 Sent as a batch request, the tokens cost half, $0.034000, and the searches don't, so the cost is $0.064000. Had the writes been 1-hour writes, they'd cost $0.040000 instead of $0.025000, for $0.083000 of tokens. These figures are what `calculateCostMicros` returns for these counts.
 
+### Units: images, megapixels, seconds and requests
+
+A request can report usage in a small, fixed set of units, priced per unit rather than per token:
+
+| Unit       | Field        | Amount                 | Example                        |
+| ---------- | ------------ | ---------------------- | ------------------------------ |
+| Image      | `images`     | Whole number           | Images generated               |
+| Image tier | `imageTier`  | Name of a price's tier | `1024x1024-hd`                 |
+| Megapixel  | `megapixels` | Up to 6 decimals       | 4.194304 for a 2048×2048 image |
+| Second     | `seconds`    | Up to 6 decimals       | Seconds of video or compute    |
+| Request    | `requests`   | Whole number           | Calls billed at a flat rate    |
+
+```text
+units cost = Σ amount × the unit's rate in effect at occurredAt
+
+cost = tokens cost  +  web searches  +  units cost
+```
+
+- **No other units, and no costs from the caller.** The set is fixed and the payload is strict: an unknown unit, or any cost or rate field, is rejected. Every cost comes from a dated rate.
+- **Image tiers are exact.** A per-image price can be for one tier, such as `1024x1024-hd`, or for every image (no tier). Images reported with a tier need a price for that tier; there's no fallback to the untiered price, since tiers usually differ in price.
+- **Each unit needs its own rate.** If any unit a request used has no rate at `occurredAt`, the whole request is stored unpriced (`no_unit_pricing`), never partly priced.
+- **Tokens only when used.** A request with only units, and no tokens or searches, needs no token price. One with both needs both prices, and its cost is their sum.
+- **Batch has no unit rates.** Batch multipliers are token discounts, so a batch request with units is unpriced (`no_batch_pricing`). `flex` and `fast` units use the unit prices for that tier.
+
+Two 1024×1024 HD images at $0.08 plus 1,000 input tokens at $5 per million cost $0.160000 + $0.005000 = $0.165000. The code is `unitCostMicros` in [src/lib/units.ts](../src/lib/units.ts).
+
 ## 4. Exact amounts and rounding
 
 - **No floating point.** Rates are stored with six decimals, so each one is a whole number of micro-dollars per million tokens, and token counts are whole numbers. Their product is an exact integer (in millionths of a micro-dollar), computed with `bigint`.
 - **Rounded once.** A request's cost is rounded once, half up, to a micro-dollar ($0.000001), after the batch multiplier and before web searches, which are already whole micro-dollars. It's stored as `numeric(14, 6)` in `usage_events.cost_usd`, with the search part in `web_search_cost_usd`.
+- **Units the same way.** Unit amounts have at most 6 decimals and rates are micro-dollars, so each amount × rate is exact. A request's unit costs are summed exactly, then rounded once, half up, and added to the token and search parts. `cost_usd` holds the whole cost and `unit_cost_usd` the unit part.
 - **Totals are sums of stored costs.** Every total, chart, budget, report and export adds up the stored per-request costs, exactly. Nothing is recomputed from tokens.
 - **Very small requests round per request.** At Claude Haiku 5.5's $0.10 per million input tokens, a 3-token request costs 0.3 micro-dollars and is stored as $0; a 5-token one, 0.5, is stored as $0.000001. Real requests are far larger than a micro-dollar, so this doesn't add up to anything you'd see on a bill.
 
@@ -88,16 +118,18 @@ When no price applies, the request is stored anyway, with no cost, `pricing_stat
 | `no_batch_pricing`      | A batch multiplier on the model's price                                 |
 | `no_audio_pricing`      | Audio rates, for a request with audio tokens                            |
 | `no_web_search_pricing` | A web search price, for a request with searches                         |
+| `no_unit_pricing`       | A unit price for any unit (or image tier) the request used              |
 
-Each of these would otherwise mean a wrong cost: batch at the full price, audio as cheaper text, searches as free. Unpriced usage is in no total, budget, notification, reconciliation or FOCUS export; the CSV export marks it in a `pricing_status` column, and the dashboard shows how much there is.
+Each of these would otherwise mean a wrong cost: batch at the full price, audio as cheaper text, searches or images as free. Unpriced usage is in no total, budget, notification, reconciliation or FOCUS export; the CSV export marks it in a `pricing_status` column, and the dashboard shows how much there is.
 
-To price it, add the missing price at `/prices/new` with a start **before** the usage, then run `npm run reprice` (`-- --dry-run` to preview). Each request is priced with the rate in effect when it happened, as if the price had been there all along. A request is priced at most once, even by two runs at the same time, and each run is in the audit log. See [Unpriced usage](REFERENCE.md#unpriced-usage).
+To price it, add the missing price at `/prices/new` (or `/prices/units/new` for units) with a start **before** the usage, then run `npm run reprice` (`-- --dry-run` to preview). Each request is priced with the rate in effect when it happened, as if the price had been there all along. A request is priced at most once, even by two runs at the same time, and each run is in the audit log. See [Unpriced usage](REFERENCE.md#unpriced-usage).
 
 ## 6. When prices change
 
 - **Recorded costs never change.** Adding or ending a price doesn't touch usage already priced; the new price applies to requests that happen from its start on. A cost in last month's report stays what it was.
 - **Corrections are new prices.** A price entered wrong is corrected by adding a new price with a later start. Usage already priced at the wrong rate keeps that cost: there's no command to re-cost priced usage. Reconciliation (below) is how such a difference shows up.
-- **Retired models.** Ending a price without a replacement (`/prices/<id>/end`) makes later requests for the model unpriced (`no_pricing`), rather than priced at a rate that no longer exists.
+- **Mid-month changes.** Two images on either side of a new unit rate cost the old and new rate, even within one month and one invoice.
+- **Retired models.** Ending a price without a replacement (`/prices/<id>/end`, or `/prices/units/<id>/end` for a unit price) makes later requests for the model unpriced (`no_pricing`), rather than priced at a rate that no longer exists.
 - **Scheduled changes.** A price can start in the future, as the seed does for Gemini 2.5 Pro's switch to Gemini 3.8 Flash rates on 2026-12-01. Requests on each side of the date get the rate in effect at their own time.
 
 Every price change records its source URL, the day it was checked and who made it, and `/prices` shows each model's history.
@@ -123,6 +155,6 @@ The command and its options are in [Reconciling with provider bills](REFERENCE.m
 
 ## What this doesn't cover
 
-- **Costs beyond tokens and web searches**, such as code execution, file storage, fine-tuning or image generation priced per image, aren't recorded. Reconciliation lists them so they're visible.
+- **Costs beyond tokens, web searches and the four units**, such as code execution, file storage or fine-tuning, aren't recorded. Reconciliation lists them so they're visible. Recorded unit costs are counted with the model's token cost when reconciling.
 - **Negotiated discounts and credits** aren't modelled: costs are at list price. A discount shows up as a difference when reconciling, and Google credits are printed under the table.
 - **Currencies other than USD** aren't supported.
