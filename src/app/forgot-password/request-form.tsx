@@ -23,7 +23,7 @@ export function ResetRequestForm({ action }: { action: Action }) {
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {state.error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {state.error}
         </p>
       )}
@@ -37,13 +37,13 @@ export function ResetRequestForm({ action }: { action: Action }) {
           type="email"
           autoComplete="username"
           required
-          className="w-full rounded-md border border-foreground/20 bg-background px-3 py-2 text-foreground outline-none focus:border-foreground/60"
+          className="w-full input px-3 py-2 text-foreground outline-none focus:border-accent"
         />
       </div>
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+        className="btn btn-primary px-4 py-2 disabled:opacity-60"
       >
         {pending ? "Sending…" : "Send reset link"}
       </button>

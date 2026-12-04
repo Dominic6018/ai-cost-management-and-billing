@@ -16,9 +16,9 @@ type Action = (
 ) => Promise<PriceFormState>;
 
 const inputClass =
-  "w-full rounded-md border border-foreground/20 bg-background px-3 py-2 " +
-  "text-foreground outline-none focus:border-foreground/60 " +
-  "aria-invalid:border-red-600 dark:aria-invalid:border-red-400";
+  "w-full input px-3 py-2 " +
+  "text-foreground outline-none focus:border-accent " +
+  "aria-invalid:border-danger-icon";
 
 const RATE_PROPS = { inputMode: "decimal", placeholder: "e.g. 3.00" } as const;
 
@@ -49,10 +49,7 @@ export function PriceForm({ action }: { action: Action }) {
       noValidate
     >
       {state.formError && (
-        <p
-          role="alert"
-          className="rounded-md border border-red-600/40 px-3 py-2 text-sm text-red-700 dark:text-red-400"
-        >
+        <p role="alert" className="banner-danger px-3 py-2 text-sm">
           {state.formError}
         </p>
       )}
@@ -81,10 +78,7 @@ export function PriceForm({ action }: { action: Action }) {
             ))}
           </select>
           {state.fieldErrors.provider && (
-            <p
-              id="provider-error"
-              className="text-sm text-red-700 dark:text-red-400"
-            >
+            <p id="provider-error" className="text-sm text-danger">
               {state.fieldErrors.provider}
             </p>
           )}
@@ -119,16 +113,13 @@ export function PriceForm({ action }: { action: Action }) {
               </option>
             ))}
           </select>
-          <p id="serviceTier-hint" className="text-xs text-foreground/60">
+          <p id="serviceTier-hint" className="text-xs text-secondary">
             Flex and fast (OpenAI&apos;s former priority processing,
             Anthropic&apos;s fast mode) have their own published rates. Batch is
             a multiplier on the standard price, below.
           </p>
           {state.fieldErrors.serviceTier && (
-            <p
-              id="serviceTier-error"
-              className="text-sm text-red-700 dark:text-red-400"
-            >
+            <p id="serviceTier-error" className="text-sm text-danger">
               {state.fieldErrors.serviceTier}
             </p>
           )}
@@ -194,7 +185,7 @@ export function PriceForm({ action }: { action: Action }) {
 
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 text-sm font-medium">Audio (optional)</legend>
-        <p className="text-sm text-foreground/70 sm:col-span-2">
+        <p className="text-sm text-secondary sm:col-span-2">
           For audio and realtime models, which bill audio tokens at their own
           rates. Leave empty and usage with audio tokens is refused for this
           price.
@@ -206,7 +197,7 @@ export function PriceForm({ action }: { action: Action }) {
 
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-3 text-sm font-medium">Images (optional)</legend>
-        <p className="text-sm text-foreground/70 sm:col-span-2">
+        <p className="text-sm text-secondary sm:col-span-2">
           For image generation models, which bill image tokens at their own
           rates. Any left empty bills image tokens at the matching text rate, as
           vision models do.
@@ -258,11 +249,11 @@ export function PriceForm({ action }: { action: Action }) {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+          className="btn btn-primary px-4 py-2 disabled:opacity-60"
         >
           {pending ? "Saving…" : "Add price"}
         </button>
-        <Link href="/prices" className="text-sm text-foreground/70 underline">
+        <Link href="/prices" className="text-sm text-secondary underline">
           Cancel
         </Link>
       </div>
@@ -309,15 +300,12 @@ export function Field<Name extends string>({
         {...inputProps}
       />
       {hint && (
-        <p id={`${name}-hint`} className="text-xs text-foreground/60">
+        <p id={`${name}-hint`} className="text-xs text-secondary">
           {hint}
         </p>
       )}
       {error && (
-        <p
-          id={`${name}-error`}
-          className="text-sm text-red-700 dark:text-red-400"
-        >
+        <p id={`${name}-error`} className="text-sm text-danger">
           {error}
         </p>
       )}

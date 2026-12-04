@@ -20,7 +20,7 @@ export function DashboardShell({
     <div className="min-h-screen lg:flex">
       <DashboardNav user={user} current={current} />
       <main className="min-w-0 flex-1">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-8 lg:py-10">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 sm:px-8 lg:py-8">
           {children}
         </div>
       </main>

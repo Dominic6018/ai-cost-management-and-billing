@@ -60,11 +60,9 @@ export default async function RevenuePage({
   return (
     <DashboardShell user={user} current="/revenue">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Revenue and AI API cost
-        </h1>
+        <h1 className="page-title">Revenue and AI API cost</h1>
       </div>
-      <p className="max-w-3xl text-sm text-foreground/70">
+      <p className="max-w-3xl text-sm text-secondary">
         What each customer was billed in the month, from the{" "}
         <a
           href={`${REPOSITORY_URL}/blob/main/docs/BILLING.md`}
@@ -98,13 +96,13 @@ export default async function RevenuePage({
       </nav>
 
       {inProgress && (
-        <p className="text-sm text-foreground/70">
+        <p className="text-sm text-secondary">
           This month isn&apos;t over: its plan fees and usage charges are posted
           once it is, so revenue here is only what&apos;s been billed so far.
         </p>
       )}
       {total.unpriced > 0 && (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+        <p className="banner-warning px-4 py-3 text-sm">
           {total.unpriced.toLocaleString("en-US")} request(s) this month have no
           price yet, so AI API cost is understated. Add the missing prices and
           run <code>npm run reprice</code>.
@@ -112,13 +110,13 @@ export default async function RevenuePage({
       )}
 
       {report.rows.length === 0 ? (
-        <p className="text-foreground/60">
+        <p className="text-secondary">
           Nothing billed or used in {monthLabel(month)}.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Customer
@@ -143,19 +141,16 @@ export default async function RevenuePage({
             </thead>
             <tbody>
               {report.rows.map((row) => (
-                <tr
-                  key={row.customerId ?? ""}
-                  className="border-b border-foreground/10"
-                >
+                <tr key={row.customerId ?? ""} className="border-b border-line">
                   <td className="px-4 py-3">
                     {row.customerId === null ? (
-                      <span className="text-foreground/60">
+                      <span className="text-secondary">
                         No customer on the usage
                       </span>
                     ) : (
                       <>
                         <span>{row.name ?? row.customerId}</span>{" "}
-                        <span className="text-foreground/60">
+                        <span className="text-secondary">
                           {row.name
                             ? row.customerId
                             : "(not a billing customer)"}
@@ -163,7 +158,7 @@ export default async function RevenuePage({
                       </>
                     )}
                     {row.unpriced > 0 && (
-                      <span className="ml-2 text-amber-600 dark:text-amber-400">
+                      <span className="ml-2 text-warning">
                         {row.unpriced} unpriced
                       </span>
                     )}
@@ -177,7 +172,7 @@ export default async function RevenuePage({
                   <td
                     className={`px-4 py-3 text-right tabular-nums ${
                       row.differenceMicros < 0n
-                        ? "font-medium text-red-600 dark:text-red-400"
+                        ? "font-medium text-danger "
                         : ""
                     }`}
                   >

@@ -44,21 +44,21 @@ export default async function AuditPage({
   return (
     <DashboardShell user={user} current="/audit">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">Audit log</h1>
+        <h1 className="page-title">Audit log</h1>
       </div>
-      <p className="max-w-3xl text-sm text-foreground/70">
+      <p className="max-w-3xl text-sm text-secondary">
         Who changed projects, prices, accounts and API keys, newest first. Times
         are UTC.
       </p>
 
       {entries.length === 0 ? (
-        <p className="text-foreground/60">
+        <p className="text-secondary">
           {page === 1 ? "No changes recorded yet." : "No entries on this page."}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   When
@@ -78,7 +78,7 @@ export default async function AuditPage({
               {entries.map((entry) => (
                 <tr
                   key={entry.id}
-                  className="border-b border-foreground/10 align-top last:border-0"
+                  className="border-b border-line align-top last:border-0"
                 >
                   <td className="px-4 py-3 whitespace-nowrap tabular-nums">
                     {utcTime.format(entry.occurredAt)}
@@ -88,7 +88,7 @@ export default async function AuditPage({
                     {AUDIT_ACTION_LABELS[entry.action]}{" "}
                     <span className="font-mono text-xs">{entry.target}</span>
                   </td>
-                  <td className="px-4 py-3 text-xs text-foreground/70">
+                  <td className="px-4 py-3 text-xs text-secondary">
                     {formatAuditDetails(entry.details).map((line) => (
                       <div key={line} className="break-all">
                         {line}

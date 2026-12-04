@@ -81,7 +81,7 @@ if (PAGES.some(([page]) => page === "portal")) {
     "set SHOT_PORTAL_PATH to the /portal/... link db:demo-billing prints",
   );
 }
-const VIEWPORT = { width: 1280, height: 900, deviceScaleFactor: 1 };
+const VIEWPORT = { width: 1440, height: 900, deviceScaleFactor: 2 };
 
 const profile = await mkdtemp(path.join(tmpdir(), "screenshots-"));
 const browser = spawn(

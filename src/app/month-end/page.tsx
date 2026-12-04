@@ -34,10 +34,10 @@ function Step({
   return (
     <section
       aria-labelledby={`step-${number}`}
-      className="flex flex-col gap-3 rounded-lg border border-foreground/10 p-5"
+      className="flex flex-col gap-3 card p-5"
     >
-      <h2 id={`step-${number}`} className="text-lg font-semibold">
-        <span className="mr-2 font-mono text-sm text-foreground/60">
+      <h2 id={`step-${number}`} className="section-title">
+        <span className="mr-2 font-mono text-sm text-secondary">
           {String(number).padStart(2, "0")}
         </span>
         {title}
@@ -63,8 +63,8 @@ export default async function MonthEndPage() {
   return (
     <DashboardShell user={user} current="/month-end">
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Month end</h1>
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <h1 className="page-title">Month end</h1>
+        <p className="max-w-2xl text-sm text-secondary">
           Once a month is over: charge each customer for it, use their prepaid
           credit against what they owe, and draft invoices. Every step is safe
           to run again: a month is charged once per customer, and an entry goes
@@ -72,14 +72,14 @@ export default async function MonthEndPage() {
           {monthLabel(lastMonth)}.
         </p>
         {!canManage && (
-          <p className="text-sm text-foreground/60">
+          <p className="text-sm text-secondary">
             Only admins can run these steps.
           </p>
         )}
       </div>
 
       <Step number={1} title="Charge the month">
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <p className="max-w-2xl text-sm text-secondary">
           Posts each customer&apos;s plan fee and usage beyond what it includes
           to their ledger, then applies any prepaid credit. A customer with
           usage that has no price yet is held back, so they&apos;re never billed
@@ -95,7 +95,7 @@ export default async function MonthEndPage() {
       </Step>
 
       <Step number={2} title="Apply prepaid credit">
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <p className="max-w-2xl text-sm text-secondary">
           Uses each customer&apos;s prepaid credit against what they owe,
           soonest-expiring first. Charging a month already does this; run it
           after granting credit or adding adjustments.
@@ -106,7 +106,7 @@ export default async function MonthEndPage() {
       </Step>
 
       <Step number={3} title="Draft invoices in Stripe">
-        <p className="max-w-2xl text-sm text-foreground/70">
+        <p className="max-w-2xl text-sm text-secondary">
           Creates a draft invoice in Stripe for each customer&apos;s entries not
           yet on one. Nothing is sent: you review and send them from the Stripe
           dashboard. Customers need an invoice email, set on the{" "}
@@ -117,7 +117,7 @@ export default async function MonthEndPage() {
         </p>
         {!stripe.enabled ? (
           <p
-            className="rounded-md border border-dashed border-foreground/20 px-3 py-2 text-sm text-foreground/70"
+            className="empty-state px-3 py-2 text-sm text-secondary"
             data-testid="stripe-off"
           >
             Stripe isn&apos;t set up on this deployment. Add a{" "}

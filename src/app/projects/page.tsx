@@ -31,14 +31,11 @@ export default async function ProjectsPage() {
     <DashboardShell user={user} current="/projects">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold tracking-tight">Projects</h1>
+          <h1 className="page-title">Projects</h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {canManage && (
-            <Link
-              href="/projects/new"
-              className="rounded-md bg-foreground px-4 py-2 font-medium text-background"
-            >
+            <Link href="/projects/new" className="btn btn-primary px-4 py-2">
               New project
             </Link>
           )}
@@ -48,13 +45,13 @@ export default async function ProjectsPage() {
       <BudgetAlerts projects={overview.projects} />
 
       {projects.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-foreground/20 p-8 text-center text-foreground/70">
+        <p className="empty-state p-8 text-center text-secondary">
           No projects yet. Create one to start recording usage.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table className="w-full min-w-[40rem] text-left text-sm">
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Name
@@ -77,15 +74,15 @@ export default async function ProjectsPage() {
               {projects.map((project) => (
                 <tr
                   key={project.id}
-                  className="border-b border-foreground/10 last:border-0"
+                  className="border-b border-line last:border-0"
                 >
                   <td className="px-4 py-3 font-medium">{project.name}</td>
-                  <td className="px-4 py-3 font-mono text-foreground/80">
+                  <td className="px-4 py-3 font-mono text-secondary">
                     {project.slug}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {project.monthlyBudgetUsd === null ? (
-                      <span className="text-foreground/50">No budget</span>
+                      <span className="text-muted">No budget</span>
                     ) : (
                       formatUsd(Number(project.monthlyBudgetUsd))
                     )}

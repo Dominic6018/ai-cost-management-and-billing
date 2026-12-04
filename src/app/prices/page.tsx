@@ -59,21 +59,18 @@ export default async function PricesPage() {
     <DashboardShell user={user} current="/prices">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-semibold tracking-tight">Prices</h1>
+          <h1 className="page-title">Prices</h1>
         </div>
         <div className="flex flex-wrap items-center gap-4 text-sm">
           {canManage && (
-            <Link
-              href="/prices/new"
-              className="rounded-md bg-foreground px-4 py-2 font-medium text-background"
-            >
+            <Link href="/prices/new" className="btn btn-primary px-4 py-2">
               Add price
             </Link>
           )}
         </div>
       </header>
 
-      <p className="max-w-3xl text-sm text-foreground/70">
+      <p className="max-w-3xl text-sm text-secondary">
         USD per million tokens. Costs are calculated with the price in effect
         when usage occurred, so each model keeps its history. Every price shows
         where it was read and when it was last checked there; a check that is
@@ -83,13 +80,13 @@ export default async function PricesPage() {
       </p>
 
       {histories.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-foreground/20 p-8 text-center text-foreground/70">
+        <p className="empty-state p-8 text-center text-secondary">
           No prices yet. Load the seed prices with <code>npm run db:seed</code>.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-foreground/10">
+        <div className="card overflow-x-auto">
           <table className="w-full min-w-[72rem] text-left text-sm">
-            <thead className="border-b border-foreground/10 text-foreground/60">
+            <thead className="border-b border-line">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">
                   Model
@@ -117,7 +114,7 @@ export default async function PricesPage() {
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">
                   Web search
-                  <span className="block text-xs font-normal text-foreground/60">
+                  <span className="block text-xs font-normal text-secondary">
                     per 1,000
                   </span>
                 </th>
@@ -142,13 +139,13 @@ export default async function PricesPage() {
                       data-testid="price"
                       data-model={model}
                       data-tier={serviceTier}
-                      className="border-b border-foreground/10 align-top last:border-0"
+                      className="border-b border-line align-top last:border-0"
                     >
                       <td className="px-4 py-3">
                         {index === 0 ? (
                           <>
                             <span className="font-mono">{model}</span>
-                            <span className="block text-xs text-foreground/60">
+                            <span className="block text-xs text-secondary">
                               {provider}
                               {tier}
                             </span>
@@ -164,8 +161,10 @@ export default async function PricesPage() {
                         <span
                           className={
                             status === "current"
-                              ? "font-medium"
-                              : "text-foreground/60"
+                              ? "badge badge-accent"
+                              : status === "scheduled"
+                                ? "badge badge-info"
+                                : "badge badge-neutral"
                           }
                         >
                           {STATUS_LABELS[status]}
@@ -173,7 +172,7 @@ export default async function PricesPage() {
                         {canManage && status !== "ended" && (
                           <Link
                             href={`/prices/${row.id}/end`}
-                            className="block text-xs underline"
+                            className="mt-1 block text-xs text-secondary underline"
                             aria-label={`End the ${model} price from ${utcDateTime.format(row.effectiveFrom)}`}
                           >
                             End
@@ -195,7 +194,7 @@ export default async function PricesPage() {
                       <td className="px-4 py-3 text-right tabular-nums">
                         {rate(row.outputPerMTokUsd)}
                         {row.longContextThresholdTokens !== null && (
-                          <span className="block text-xs text-foreground/60">
+                          <span className="block text-xs text-secondary">
                             Over{" "}
                             {row.longContextThresholdTokens.toLocaleString(
                               "en-US",
@@ -206,7 +205,7 @@ export default async function PricesPage() {
                         )}
                         {(row.imageInputPerMTokUsd !== null ||
                           row.imageOutputPerMTokUsd !== null) && (
-                          <span className="block text-xs text-foreground/60">
+                          <span className="block text-xs text-secondary">
                             Image: {rate(row.imageInputPerMTokUsd)} in,{" "}
                             {row.cachedImageInputPerMTokUsd !== null &&
                               `${rate(row.cachedImageInputPerMTokUsd)} cached, `}
@@ -214,7 +213,7 @@ export default async function PricesPage() {
                           </span>
                         )}
                         {row.audioInputPerMTokUsd !== null && (
-                          <span className="block text-xs text-foreground/60">
+                          <span className="block text-xs text-secondary">
                             Audio: {rate(row.audioInputPerMTokUsd)} in,{" "}
                             {row.cachedAudioInputPerMTokUsd !== null &&
                               `${rate(row.cachedAudioInputPerMTokUsd)} cached, `}
@@ -261,21 +260,25 @@ export default async function PricesPage() {
                             {hostOf(row.sourceUrl)}
                           </a>
                         ) : (
-                          <span className="text-foreground/60">
+                          <span className="text-secondary">
                             Source not recorded
                           </span>
                         )}
-                        <span className="block text-foreground/60">
+                        <span className="block text-secondary">
                           {row.checkedOn
                             ? `Checked ${row.checkedOn}`
                             : "Check date not recorded"}
                         </span>
                         {showAuthors && row.recordedByEmail && (
-                          <span className="block text-foreground/60">
+                          <span className="block text-secondary">
                             Added by {row.recordedByEmail}
                           </span>
                         )}
-                        {recheck && <strong className="block">Recheck</strong>}
+                        {recheck && (
+                          <strong className="badge badge-warning mt-1">
+                            Recheck
+                          </strong>
+                        )}
                         {row.endSourceUrl && (
                           <span className="mt-1 block" data-testid="ended">
                             Ended per{" "}
@@ -287,7 +290,7 @@ export default async function PricesPage() {
                             >
                               {hostOf(row.endSourceUrl)}
                             </a>
-                            <span className="block text-foreground/60">
+                            <span className="block text-secondary">
                               Checked {row.endCheckedOn}
                               {showAuthors &&
                                 row.endedByEmail &&

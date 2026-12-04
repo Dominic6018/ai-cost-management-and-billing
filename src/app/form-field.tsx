@@ -21,16 +21,12 @@ export function FormField({
         name={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-hint`}
-        className="rounded-md border border-foreground/20 bg-background px-3 py-2 aria-[invalid=true]:border-red-600"
+        className="input px-3 py-2 aria-[invalid=true]:border-danger-icon"
         {...props}
       />
       <p
         id={`${id}-hint`}
-        className={
-          error
-            ? "text-xs text-red-700 dark:text-red-400"
-            : "text-xs text-foreground/60"
-        }
+        className={error ? "text-xs text-danger " : "text-xs text-secondary"}
       >
         {error ?? hint}
       </p>

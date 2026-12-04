@@ -1,80 +1,411 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens: see docs/design/DESIGN.md. Every colour the app uses is
+ * one of these, by role. Components use the Tailwind names below
+ * (bg-card, text-secondary, border-line, …), never raw hex.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  /* The sidebar's surface, and the brand accent: the active page and the
-     logo, never data. */
-  --surface: #f7f7f8;
-  --accent: #2a78d6;
-  /* Status colours are reserved for alerts and never used for series. */
-  --status-warning: #fab219;
-  --status-critical: #d03b3b;
+  color-scheme: light;
+  --page: #f6f8f7;
+  --card: #ffffff;
+  --line: #e6eae8;
+  --line-strong: #cfd8d4;
+  --subtle: #f1f4f3;
+
+  --text: #0f172a;
+  --text-secondary: #475569;
+  /* Decorative only (icons, rules): #94a3b8 is under 4.5:1 on white. */
+  --muted: #94a3b8;
+  /* Small meta text: the muted role at AA contrast. */
+  --text-muted: #5b6678;
+
+  --accent: #16a34a;
+  --accent-strong: #15803d;
+  --accent-deep: #14532d;
+  --accent-soft: #dcfce7;
+  --on-accent-deep: #ffffff;
+  --nav-active-bg: #dcfce7;
+  --nav-active-text: #166534;
+
+  --cost: #94a3b8;
+  --cost-soft: #cbd5e1;
+
+  --warning-soft: #fef3c7;
+  --warning-text: #92400e;
+  --warning-icon: #f59e0b;
+  --danger-soft: #fee2e2;
+  --danger-text: #b91c1c;
+  --danger-icon: #dc2626;
+  --info-soft: #ede9fe;
+  --info-text: #6d28d9;
+  --on-warning-icon: #422006;
+  --on-danger-icon: #ffffff;
+
+  /* The logo mark only. */
+  --brand: #1677ff;
+
+  --grid: #eef2f0;
+  --shadow-card:
+    0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 16px rgba(16, 24, 40, 0.04);
+  --shadow-pop:
+    0 1px 2px rgba(16, 24, 40, 0.06), 0 12px 28px rgba(16, 24, 40, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0b1210;
+    --card: #111a17;
+    --line: #1f2b27;
+    --line-strong: #2f403a;
+    --subtle: #16211d;
+    --text: #e6edea;
+    --text-secondary: #a3b3ad;
+    --muted: #6b7c76;
+    --text-muted: #8c9c96;
+    --accent: #22c55e;
+    --accent-strong: #4ade80;
+    --accent-deep: #22c55e;
+    --accent-soft: rgba(34, 197, 94, 0.14);
+    --on-accent-deep: #052e16;
+    --nav-active-bg: rgba(34, 197, 94, 0.14);
+    --nav-active-text: #86efac;
+    --cost: #7c8a94;
+    --cost-soft: #2a3640;
+    --warning-soft: rgba(245, 158, 11, 0.14);
+    --warning-text: #fcd34d;
+    --warning-icon: #fbbf24;
+    --danger-soft: rgba(220, 38, 38, 0.16);
+    --danger-text: #fca5a5;
+    --danger-icon: #f87171;
+    --info-soft: rgba(139, 92, 246, 0.18);
+    --info-text: #c4b5fd;
+    --on-warning-icon: #422006;
+    --on-danger-icon: #450a0a;
+    --grid: #1f2b27;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-pop: 0 12px 28px rgba(0, 0, 0, 0.5);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b1210;
+  --card: #111a17;
+  --line: #1f2b27;
+  --line-strong: #2f403a;
+  --subtle: #16211d;
+  --text: #e6edea;
+  --text-secondary: #a3b3ad;
+  --muted: #6b7c76;
+  --text-muted: #8c9c96;
+  --accent: #22c55e;
+  --accent-strong: #4ade80;
+  --accent-deep: #22c55e;
+  --accent-soft: rgba(34, 197, 94, 0.14);
+  --on-accent-deep: #052e16;
+  --nav-active-bg: rgba(34, 197, 94, 0.14);
+  --nav-active-text: #86efac;
+  --cost: #7c8a94;
+  --cost-soft: #2a3640;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --warning-text: #fcd34d;
+  --warning-icon: #fbbf24;
+  --danger-soft: rgba(220, 38, 38, 0.16);
+  --danger-text: #fca5a5;
+  --danger-icon: #f87171;
+  --info-soft: rgba(139, 92, 246, 0.18);
+  --info-text: #c4b5fd;
+  --on-warning-icon: #422006;
+  --on-danger-icon: #450a0a;
+  --grid: #1f2b27;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-pop: 0 12px 28px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-surface: var(--surface);
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-subtle: var(--subtle);
+  /* "foreground" and "background" keep their old names for primary text
+     and the page, so existing utilities read the tokens. */
+  --color-foreground: var(--text);
+  --color-background: var(--page);
+  --color-secondary: var(--text-secondary);
+  --color-muted: var(--text-muted);
+  --color-decor: var(--muted);
   --color-accent: var(--accent);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-    --surface: #121214;
-    --accent: #5b9cf0;
-  }
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-deep: var(--accent-deep);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent-deep: var(--on-accent-deep);
+  --color-nav-active: var(--nav-active-bg);
+  --color-nav-active-text: var(--nav-active-text);
+  --color-cost: var(--cost);
+  --color-cost-soft: var(--cost-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning: var(--warning-text);
+  --color-warning-icon: var(--warning-icon);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger: var(--danger-text);
+  --color-danger-icon: var(--danger-icon);
+  --color-info-soft: var(--info-soft);
+  --color-info: var(--info-text);
+  --color-brand: var(--brand);
+  --radius-card: 14px;
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
 /*
- * Chart tokens. The series colour is categorical slot 1, validated for
- * contrast against this app's light (#ffffff) and dark (#0a0a0a) surfaces.
- * Dark values are chosen for the dark surface, not inverted.
+ * Chart tokens, by role: revenue and positive series in the accent, AI
+ * cost in grey, status colours only for budget states.
  */
 .viz {
-  --viz-series-1: #2a78d6;
-  --viz-series-1-hover: #256abf;
-  --viz-meter-track: #cde2fb;
-  --viz-meter-track-neutral: #e1e0d9;
-  --viz-grid: #e1e0d9;
-  --viz-baseline: #c3c2b7;
-  --viz-text-muted: #6b6a66;
-  --viz-tooltip-bg: #ffffff;
-  --viz-tooltip-border: rgba(11, 11, 11, 0.12);
+  --viz-series-1: var(--accent);
+  --viz-series-1-hover: var(--accent-strong);
+  --viz-cost: var(--cost);
+  --viz-cost-soft: var(--cost-soft);
+  --viz-cost-hover: var(--text-secondary);
+  --viz-meter-track: var(--grid);
+  --viz-meter-track-neutral: var(--grid);
+  --viz-grid: var(--grid);
+  --viz-baseline: var(--line-strong);
+  --viz-text-muted: var(--text-muted);
+  --viz-tooltip-bg: var(--card);
+  --viz-tooltip-border: var(--line);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme="light"])) .viz {
-    --viz-series-1: #3987e5;
-    --viz-series-1-hover: #5598e7;
-    --viz-meter-track: #183a63;
-    --viz-meter-track-neutral: #2c2c2a;
-    --viz-grid: #2c2c2a;
-    --viz-baseline: #383835;
-    --viz-text-muted: #9a9892;
-    --viz-tooltip-bg: #1a1a19;
-    --viz-tooltip-border: rgba(255, 255, 255, 0.12);
+/* Status colours: alerts and budget states only, never series. */
+:root {
+  --status-warning: var(--warning-icon);
+  --status-critical: var(--danger-icon);
+}
+
+@layer base {
+  body {
+    background: var(--page);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  table {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead th {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  thead {
+    background: var(--subtle);
+  }
+
+  code {
+    font-size: 0.9em;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 
-:root[data-theme="dark"] .viz {
-  --viz-series-1: #3987e5;
-  --viz-series-1-hover: #5598e7;
-  --viz-meter-track: #183a63;
-  --viz-meter-track-neutral: #2c2c2a;
-  --viz-grid: #2c2c2a;
-  --viz-baseline: #383835;
-  --viz-text-muted: #9a9892;
-  --viz-tooltip-bg: #1a1a19;
-  --viz-tooltip-border: rgba(255, 255, 255, 0.12);
+/* A white card on the page: the container for every panel and table.
+   Positioned, so screen-reader-only labels inside a scrolling table stay
+   inside it instead of widening the page. */
+@utility card {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* "Nothing here yet": a quiet card with a dashed edge. */
+@utility empty-state {
+  background: var(--card);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-card);
+}
+
+@utility page-title {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+@utility section-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+@utility kpi-value {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility kpi-label {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* A rounded tile holding a KPI's icon. */
+@utility icon-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  transition:
+    background-color 120ms,
+    border-color 120ms;
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+@utility btn-primary {
+  background: var(--accent-deep);
+  color: var(--on-accent-deep);
+  border: 1px solid var(--accent-deep);
+  &:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+}
+
+@utility btn-secondary {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  &:hover:not(:disabled) {
+    background: var(--subtle);
+  }
+}
+
+@utility btn-danger {
+  background: var(--card);
+  color: var(--danger-text);
+  border: 1px solid var(--line-strong);
+  &:hover:not(:disabled) {
+    background: var(--danger-soft);
+  }
+}
+
+@utility input {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  &:focus {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent-soft);
+    outline-offset: 0;
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--danger-icon);
+  }
+}
+
+/* Pills: a soft background with strong text. */
+@utility badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+@utility badge-accent {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+@utility badge-neutral {
+  background: var(--subtle);
+  color: var(--text-secondary);
+}
+
+@utility badge-warning {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+@utility badge-danger {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+@utility badge-info {
+  background: var(--info-soft);
+  color: var(--info-text);
+}
+
+/* Soft status banners: a tinted card with an icon. */
+@utility banner-warning {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  border-radius: 10px;
+}
+
+@utility banner-danger {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+  border-radius: 10px;
+}
+
+@utility banner-success {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-radius: 10px;
+}
+
+/* A segmented control: the chosen option is a filled pill. */
+@utility segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
 }

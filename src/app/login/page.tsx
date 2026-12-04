@@ -28,18 +28,18 @@ export default async function LoginPage({
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4 py-12">
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-foreground/60">{PRODUCT_NAME}</p>
-        <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
+        <p className="text-sm text-secondary">{PRODUCT_NAME}</p>
+        <h1 className="page-title">Sign in</h1>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
       {oidc && (
         <a
           href={`/login/oidc?next=${encodeURIComponent(next)}`}
-          className="rounded-md border border-foreground/20 px-4 py-2 text-center font-medium"
+          className="btn btn-secondary px-4 py-2"
         >
           Sign in with {oidc.name}
         </a>
@@ -49,7 +49,7 @@ export default async function LoginPage({
         <Link href="/forgot-password" className="underline">
           Forgot your password?
         </Link>
-        <p className="text-xs text-foreground/60">
+        <p className="text-xs text-secondary">
           New here? Ask an admin of your organization for an invitation.
         </p>
       </div>

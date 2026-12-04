@@ -73,11 +73,9 @@ export default async function SavingsPage({
   return (
     <DashboardShell user={user} current="/savings">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Savings estimates
-        </h1>
+        <h1 className="page-title">Savings estimates</h1>
       </div>
-      <p className="max-w-3xl text-sm text-foreground/70">
+      <p className="max-w-3xl text-sm text-secondary">
         <strong>These are estimates, not promises.</strong> Each one reprices
         the same measured usage, the last 30 full days ({day(period.from)} to{" "}
         {day(new Date(period.to.getTime() - 1))}, UTC) of standard-tier
@@ -88,14 +86,14 @@ export default async function SavingsPage({
       </p>
 
       <form method="get" className="flex items-center gap-2 text-sm">
-        <label htmlFor="project" className="text-foreground/70">
+        <label htmlFor="project" className="text-secondary">
           Project
         </label>
         <select
           id="project"
           name="project"
           defaultValue={project?.id ?? ""}
-          className="rounded-md border border-foreground/20 bg-background px-2 py-1"
+          className="input px-2 py-1"
         >
           <option value="">All projects</option>
           {projects.map((p) => (
@@ -104,19 +102,13 @@ export default async function SavingsPage({
             </option>
           ))}
         </select>
-        <button
-          type="submit"
-          className="rounded-md border border-foreground/20 px-3 py-1"
-        >
+        <button type="submit" className="btn btn-secondary px-3 py-1">
           Apply
         </button>
       </form>
 
       {(inputs.unpriced > 0 || inputs.otherTiers > 0) && (
-        <p
-          className="text-sm text-foreground/70"
-          data-testid="savings-left-out"
-        >
+        <p className="text-sm text-secondary" data-testid="savings-left-out">
           Left out:{" "}
           {inputs.unpriced > 0 &&
             `${inputs.unpriced.toLocaleString("en-US")} request(s) with no price yet`}
@@ -128,38 +120,35 @@ export default async function SavingsPage({
       )}
 
       {report.rows.length === 0 ? (
-        <p className="text-foreground/60">
+        <p className="text-secondary">
           No priced standard-tier usage in the last 30 full days.
         </p>
       ) : (
         <>
           <section className="grid gap-4 sm:grid-cols-3">
             {cards.map((card) => (
-              <div
-                key={card.label}
-                className="flex flex-col gap-1 rounded-lg border border-foreground/10 p-5"
-              >
-                <p className="text-sm text-foreground/60">
+              <div key={card.label} className="flex flex-col gap-1 card p-5">
+                <p className="text-sm text-secondary">
                   {card.label}{" "}
-                  <span className="rounded bg-foreground/10 px-1.5 py-0.5 text-xs">
+                  <span className="rounded bg-subtle px-1.5 py-0.5 text-xs">
                     Estimate
                   </span>
                 </p>
-                <p className="text-2xl font-semibold tabular-nums">
+                <p className="kpi-value">
                   up to <Amount micros={card.micros} />
                 </p>
-                <p className="text-xs text-foreground/50">{card.note}</p>
+                <p className="text-xs text-muted">{card.note}</p>
               </div>
             ))}
           </section>
-          <p className="text-sm text-foreground/70">
+          <p className="text-sm text-secondary">
             Out of <Amount micros={report.costMicros} /> recorded for this
             usage.
           </p>
 
-          <div className="overflow-x-auto rounded-lg border border-foreground/10">
+          <div className="card overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-foreground/10 text-foreground/60">
+              <thead className="border-b border-line">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Model
@@ -182,17 +171,17 @@ export default async function SavingsPage({
                 {report.rows.map((row) => (
                   <tr
                     key={`${row.provider}/${row.model}`}
-                    className="border-b border-foreground/10 last:border-0"
+                    className="border-b border-line last:border-0"
                   >
                     <td className="px-4 py-3">
                       {row.model}{" "}
-                      <span className="text-foreground/60">{row.provider}</span>
+                      <span className="text-secondary">{row.provider}</span>
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       <Amount micros={row.costMicros} />
                     </td>
                     {!row.priced ? (
-                      <td colSpan={3} className="px-4 py-3 text-foreground/60">
+                      <td colSpan={3} className="px-4 py-3 text-secondary">
                         No current price for this model, so nothing to estimate
                       </td>
                     ) : (
@@ -201,16 +190,14 @@ export default async function SavingsPage({
                           {row.batch ? (
                             <Amount micros={row.batch.savingMicros} />
                           ) : (
-                            <span className="text-foreground/50">
-                              No batch price
-                            </span>
+                            <span className="text-muted">No batch price</span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-right tabular-nums">
                           {row.cachingPer10Percent !== null ? (
                             <Amount micros={row.cachingPer10Percent} />
                           ) : (
-                            <span className="text-foreground/50">—</span>
+                            <span className="text-muted">—</span>
                           )}
                         </td>
                         <td className="px-4 py-3">
@@ -218,7 +205,7 @@ export default async function SavingsPage({
                             <>
                               {row.alternative.model}:{" "}
                               <Amount micros={row.alternative.costMicros} />{" "}
-                              <span className="text-foreground/60">
+                              <span className="text-secondary">
                                 (
                                 <Amount
                                   micros={row.alternative.savingMicros}
@@ -227,7 +214,7 @@ export default async function SavingsPage({
                               </span>
                             </>
                           ) : (
-                            <span className="text-foreground/50">
+                            <span className="text-muted">
                               None cheaper from {row.provider}
                             </span>
                           )}
@@ -239,7 +226,7 @@ export default async function SavingsPage({
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-foreground/60">
+          <p className="text-xs text-secondary">
             Method: each model&apos;s tokens by kind (uncached and cached input,
             cache writes, output) are repriced at its current standard rates,
             without long-prompt tiers, audio or image rates. Batching applies

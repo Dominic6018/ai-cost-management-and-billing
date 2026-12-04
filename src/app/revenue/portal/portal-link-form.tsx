@@ -31,7 +31,7 @@ export function PortalLinkForm({
         <section
           role="status"
           aria-labelledby="portal-link-heading"
-          className="flex flex-col gap-3 rounded-lg border border-green-700/40 p-4"
+          className="flex flex-col gap-3 banner-success p-4"
         >
           <h3 id="portal-link-heading" className="font-semibold">
             Portal link for {created.customer}
@@ -49,7 +49,7 @@ export function PortalLinkForm({
             readOnly
             value={created.url}
             onFocus={(event) => event.currentTarget.select()}
-            className="w-full rounded-md border border-foreground/20 bg-background px-3 py-2 font-mono text-sm"
+            className="w-full input px-3 py-2 font-mono text-sm"
           />
         </section>
       )}
@@ -62,7 +62,7 @@ export function PortalLinkForm({
             id="customerId"
             name="customerId"
             required
-            className="rounded-md border border-foreground/20 bg-background px-3 py-2"
+            className="input px-3 py-2"
           >
             {customers.map((customer) => (
               <option key={customer.id} value={customer.id}>
@@ -74,15 +74,12 @@ export function PortalLinkForm({
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+          className="btn btn-primary px-4 py-2 disabled:opacity-60"
         >
           {pending ? "Creating…" : "Create portal link"}
         </button>
         {state.error && (
-          <p
-            role="alert"
-            className="w-full text-sm text-red-700 dark:text-red-400"
-          >
+          <p role="alert" className="w-full text-sm text-danger">
             {state.error}
           </p>
         )}

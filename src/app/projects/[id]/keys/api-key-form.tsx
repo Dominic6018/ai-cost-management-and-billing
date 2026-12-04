@@ -14,9 +14,9 @@ type Action = (
 ) => Promise<ApiKeyFormState>;
 
 const inputClass =
-  "w-full rounded-md border border-foreground/20 bg-background px-3 py-2 " +
-  "text-foreground outline-none focus:border-foreground/60 " +
-  "aria-invalid:border-red-600 dark:aria-invalid:border-red-400";
+  "w-full input px-3 py-2 " +
+  "text-foreground outline-none focus:border-accent " +
+  "aria-invalid:border-danger-icon";
 
 const SCOPE_HINTS = {
   ingest: "For your app: sends usage, outcomes and traces. Can't read costs.",
@@ -40,7 +40,7 @@ export function ApiKeyForm({ action }: { action: Action }) {
         <section
           role="status"
           aria-labelledby="created-key-heading"
-          className="flex flex-col gap-3 rounded-lg border border-green-700/40 p-4"
+          className="flex flex-col gap-3 banner-success p-4"
         >
           <h2 id="created-key-heading" className="font-semibold">
             Created key &ldquo;{created.name}&rdquo;
@@ -60,7 +60,7 @@ export function ApiKeyForm({ action }: { action: Action }) {
             onFocus={(event) => event.currentTarget.select()}
             className={`${inputClass} font-mono text-sm`}
           />
-          <p className="text-xs text-foreground/60">
+          <p className="text-xs text-secondary">
             {API_KEY_SCOPE_LABELS[created.scope]}. Set it as{" "}
             <code className="font-mono">
               {created.scope === "read"
@@ -78,12 +78,9 @@ export function ApiKeyForm({ action }: { action: Action }) {
         className="flex max-w-lg flex-col gap-5"
         noValidate
       >
-        <h2 className="text-lg font-semibold">New API key</h2>
+        <h2 className="section-title">New API key</h2>
         {state.formError && (
-          <p
-            role="alert"
-            className="rounded-md border border-red-600/40 px-3 py-2 text-sm text-red-700 dark:text-red-400"
-          >
+          <p role="alert" className="banner-danger px-3 py-2 text-sm">
             {state.formError}
           </p>
         )}
@@ -104,14 +101,11 @@ export function ApiKeyForm({ action }: { action: Action }) {
             aria-describedby={nameError ? "name-hint name-error" : "name-hint"}
             className={inputClass}
           />
-          <p id="name-hint" className="text-xs text-foreground/60">
+          <p id="name-hint" className="text-xs text-secondary">
             Where the key is used, so you know which one to revoke.
           </p>
           {nameError && (
-            <p
-              id="name-error"
-              className="text-sm text-red-700 dark:text-red-400"
-            >
+            <p id="name-error" className="text-sm text-danger">
               {nameError}
             </p>
           )}
@@ -135,17 +129,14 @@ export function ApiKeyForm({ action }: { action: Action }) {
                 <span className="font-medium">
                   {API_KEY_SCOPE_LABELS[scope]}
                 </span>
-                <span className="block text-foreground/60">
+                <span className="block text-secondary">
                   {SCOPE_HINTS[scope]}
                 </span>
               </span>
             </label>
           ))}
           {scopeError && (
-            <p
-              id="scope-error"
-              className="text-sm text-red-700 dark:text-red-400"
-            >
+            <p id="scope-error" className="text-sm text-danger">
               {scopeError}
             </p>
           )}
@@ -154,7 +145,7 @@ export function ApiKeyForm({ action }: { action: Action }) {
           <button
             type="submit"
             disabled={pending}
-            className="rounded-md bg-foreground px-4 py-2 font-medium text-background disabled:opacity-60"
+            className="btn btn-primary px-4 py-2 disabled:opacity-60"
           >
             {pending ? "Creating…" : "Create key"}
           </button>

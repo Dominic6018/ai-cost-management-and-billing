@@ -35,13 +35,13 @@ export function ResetLinkForm({
           type="submit"
           disabled={pending}
           aria-label={`Make a password reset link for ${email}`}
-          className="rounded-md border border-foreground/20 px-3 py-1 disabled:opacity-60"
+          className="btn btn-secondary px-3 py-1 disabled:opacity-60"
         >
           {pending ? "Making…" : created ? "New link" : "Reset link"}
         </button>
       </form>
       {state.error && (
-        <p role="alert" className="text-xs text-red-700 dark:text-red-400">
+        <p role="alert" className="text-xs text-danger">
           {state.error}
         </p>
       )}
@@ -62,7 +62,7 @@ export function ResetLinkForm({
             readOnly
             value={created.url}
             onFocus={(event) => event.currentTarget.select()}
-            className="w-full rounded-md border border-foreground/20 bg-background px-2 py-1 font-mono text-xs"
+            className="w-full input px-2 py-1 font-mono text-xs"
           />
         </div>
       )}

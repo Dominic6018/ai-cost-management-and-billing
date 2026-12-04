@@ -29,14 +29,12 @@ export default async function ResetPasswordPage({
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4 py-12">
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-foreground/60">{PRODUCT_NAME}</p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Set a new password
-        </h1>
+        <p className="text-sm text-secondary">{PRODUCT_NAME}</p>
+        <h1 className="page-title">Set a new password</h1>
       </div>
       {account ? (
         <>
-          <p className="text-sm text-foreground/70">
+          <p className="text-sm text-secondary">
             {`For ${account.email}. Setting it signs this account out everywhere else, and this link stops working.`}
           </p>
           <AcceptForm

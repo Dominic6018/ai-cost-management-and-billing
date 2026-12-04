@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { IconTile } from "../../kpi-card";
 import { db } from "@/db";
 import { getStatement, openPortal } from "@/db/billing-portal";
 import {
@@ -55,7 +56,7 @@ export default async function PortalPage({
   if (!opened) {
     return (
       <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 px-4 py-12">
-        <h1 className="text-2xl font-semibold tracking-tight">Statement</h1>
+        <h1 className="page-title">Statement</h1>
         <p role="alert" className="text-sm" data-status="invalid">
           {INVALID_PORTAL_MESSAGE}
         </p>
@@ -70,50 +71,54 @@ export default async function PortalPage({
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-8 px-4 py-12 sm:px-8">
       <header className="flex flex-col gap-1">
-        <p className="text-sm text-foreground/60">{organizationName}</p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {customer.name}
-        </h1>
-        <p className="text-sm text-foreground/60">
+        <p className="text-sm text-secondary">{organizationName}</p>
+        <h1 className="page-title">{customer.name}</h1>
+        <p className="text-sm text-secondary">
           Statement as of {utcDate.format(now)} (UTC). Read only.
         </p>
       </header>
 
       <dl className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-lg border border-foreground/10 p-4">
-          <dt className="text-sm text-foreground/60">{balance.label}</dt>
-          <dd
-            className="text-2xl font-semibold tabular-nums"
-            data-testid="portal-balance"
-          >
+        <div className="card relative p-5 pl-[70px]">
+          <dt className="kpi-label">
+            <IconTile icon="wallet" className="absolute top-5 left-5" />
+            {balance.label}
+          </dt>
+          <dd className="kpi-value" data-testid="portal-balance">
             {formatStatementUsd(balance.micros)}
           </dd>
         </div>
-        <div className="rounded-lg border border-foreground/10 p-4">
-          <dt className="text-sm text-foreground/60">Plan this month</dt>
-          <dd className="text-lg font-medium">
+        <div className="card relative p-5 pl-[70px]">
+          <dt className="kpi-label">
+            <IconTile icon="layers" className="absolute top-5 left-5" />
+            Plan this month
+          </dt>
+          <dd className="section-title">
             {statement.plan ? (
               <>
                 {statement.plan.name}
-                <span className="block text-sm font-normal text-foreground/70 tabular-nums">
+                <span className="block text-sm font-normal text-secondary tabular-nums">
                   {formatStatementUsd(statement.plan.monthlyFeeMicros)} a month
                 </span>
               </>
             ) : (
-              <span className="text-foreground/60">No plan</span>
+              <span className="text-secondary">No plan</span>
             )}
           </dd>
         </div>
-        <div className="rounded-lg border border-foreground/10 p-4">
-          <dt className="text-sm text-foreground/60">Credit available</dt>
-          <dd className="text-lg font-medium tabular-nums">
+        <div className="card relative p-5 pl-[70px]">
+          <dt className="kpi-label">
+            <IconTile icon="gift" className="absolute top-5 left-5" />
+            Credit available
+          </dt>
+          <dd className="section-title tabular-nums">
             {formatStatementUsd(statement.credit.usableMicros)}
             {statement.credit.grants
               .filter((grant) => grant.expiresAt)
               .map((grant, i) => (
                 <span
                   key={i}
-                  className="block text-sm font-normal text-foreground/70"
+                  className="block text-sm font-normal text-secondary"
                 >
                   {formatStatementUsd(grant.remainingMicros)} until{" "}
                   {utcDate.format(grant.expiresAt!)}
@@ -127,15 +132,15 @@ export default async function PortalPage({
         className="flex flex-col gap-3"
         aria-labelledby="entries-heading"
       >
-        <h2 id="entries-heading" className="text-lg font-semibold">
+        <h2 id="entries-heading" className="section-title">
           Entries
         </h2>
         {statement.entries.length === 0 ? (
-          <p className="text-sm text-foreground/70">No entries yet.</p>
+          <p className="text-sm text-secondary">No entries yet.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-foreground/10">
+          <div className="card overflow-x-auto">
             <table className="w-full min-w-[32rem] text-left text-sm">
-              <thead className="border-b border-foreground/10 text-foreground/60">
+              <thead className="border-b border-line">
                 <tr>
                   <th scope="col" className="px-4 py-3 font-medium">
                     Date
@@ -155,7 +160,7 @@ export default async function PortalPage({
                 {statement.entries.map((entry) => (
                   <tr
                     key={entry.id}
-                    className="border-b border-foreground/10 last:border-0"
+                    className="border-b border-line last:border-0"
                   >
                     <td className="px-4 py-3 tabular-nums">
                       {utcDate.format(entry.createdAt)}
@@ -174,12 +179,12 @@ export default async function PortalPage({
           </div>
         )}
         {statement.more && (
-          <p className="text-sm text-foreground/60">
+          <p className="text-sm text-secondary">
             Showing the latest {statement.entries.length} entries. Ask{" "}
             {organizationName} for older ones.
           </p>
         )}
-        <p className="text-xs text-foreground/60">
+        <p className="text-xs text-secondary">
           Charges are positive; payments and credit are negative. Amounts are in
           US dollars.
         </p>

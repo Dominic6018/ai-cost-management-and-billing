@@ -99,9 +99,7 @@ export default async function ChangesPage({
   return (
     <DashboardShell user={user} current="/changes">
       <div className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          Why spend changed
-        </h1>
+        <h1 className="page-title">Why spend changed</h1>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -120,14 +118,14 @@ export default async function ChangesPage({
         </nav>
         <form method="get" className="flex items-center gap-2 text-sm">
           <input type="hidden" name="compare" value={comparison} />
-          <label htmlFor="project" className="text-foreground/70">
+          <label htmlFor="project" className="text-secondary">
             Project
           </label>
           <select
             id="project"
             name="project"
             defaultValue={project?.id ?? ""}
-            className="rounded-md border border-foreground/20 bg-background px-2 py-1"
+            className="input px-2 py-1"
           >
             <option value="">All projects</option>
             {projects.map((p) => (
@@ -136,16 +134,13 @@ export default async function ChangesPage({
               </option>
             ))}
           </select>
-          <button
-            type="submit"
-            className="rounded-md border border-foreground/20 px-3 py-1"
-          >
+          <button type="submit" className="btn btn-secondary px-3 py-1">
             Apply
           </button>
         </form>
       </div>
 
-      <p className="text-sm text-foreground/70" data-testid="change-summary">
+      <p className="text-sm text-secondary" data-testid="change-summary">
         {project?.name ?? "All projects"} · {day(periods.before.from)} to{" "}
         {lastDay(periods.before.to)}: <Amount micros={result.beforeMicros} />{" "}
         over {result.beforeRequests.toLocaleString("en-US")} requests →{" "}
@@ -156,7 +151,7 @@ export default async function ChangesPage({
       </p>
 
       {unpriced > 0 && (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+        <p className="banner-warning px-4 py-3 text-sm">
           {unpriced.toLocaleString("en-US")} request(s) in these periods have no
           price yet and are left out. Add the missing prices and run{" "}
           <code>npm run reprice</code>.
@@ -164,22 +159,22 @@ export default async function ChangesPage({
       )}
 
       {result.models.length === 0 ? (
-        <p className="text-foreground/60">No priced usage in either period.</p>
+        <p className="text-secondary">No priced usage in either period.</p>
       ) : (
         <>
           <section className="flex flex-col gap-2">
-            <h2 className="text-lg font-semibold">What changed it</h2>
-            <div className="overflow-x-auto rounded-lg border border-foreground/10">
+            <h2 className="section-title">What changed it</h2>
+            <div className="card overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <tbody>
                   {EFFECTS.map((effect) => (
                     <tr
                       key={effect}
-                      className="border-b border-foreground/10 last:border-0"
+                      className="border-b border-line last:border-0"
                     >
                       <th scope="row" className="px-4 py-3 font-medium">
                         {EFFECT_LABELS[effect].label}
-                        <div className="font-normal text-foreground/60">
+                        <div className="font-normal text-secondary">
                           {EFFECT_LABELS[effect].hint}
                         </div>
                       </th>
@@ -199,7 +194,7 @@ export default async function ChangesPage({
                 </tbody>
               </table>
             </div>
-            <p className="text-xs text-foreground/60">
+            <p className="text-xs text-secondary">
               Method: each driver is swapped from the earlier period to the
               later one in the order shown, holding the others, so the amounts
               add up to the change exactly. A different order would give
@@ -208,10 +203,10 @@ export default async function ChangesPage({
           </section>
 
           <section className="flex flex-col gap-2">
-            <h2 className="text-lg font-semibold">By model</h2>
-            <div className="overflow-x-auto rounded-lg border border-foreground/10">
+            <h2 className="section-title">By model</h2>
+            <div className="card overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-foreground/10 text-foreground/60">
+                <thead className="border-b border-line">
                   <tr>
                     <th scope="col" className="px-4 py-3 font-medium">
                       Model
@@ -243,11 +238,11 @@ export default async function ChangesPage({
                   {result.models.map((m) => (
                     <tr
                       key={`${m.provider}/${m.model}`}
-                      className="border-b border-foreground/10 last:border-0"
+                      className="border-b border-line last:border-0"
                     >
                       <td className="px-4 py-3">
                         {m.model}{" "}
-                        <span className="text-foreground/60">{m.provider}</span>
+                        <span className="text-secondary">{m.provider}</span>
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">
                         <Amount micros={m.before?.costMicros ?? 0n} />
