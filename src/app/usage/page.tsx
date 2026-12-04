@@ -14,6 +14,7 @@ import { ATTRIBUTION_FIELDS, MAX_ATTRIBUTION_LENGTH } from "@/lib/attribution";
 import { requireUser } from "@/lib/auth";
 import { formatUsd } from "@/lib/cost";
 import { formatTagFilter } from "@/lib/tags";
+import { describeUnits, unitsFromEvent } from "@/lib/units";
 import {
   parseUsageFilters,
   usageQuery,
@@ -262,6 +263,7 @@ export default async function UsagePage({
                   "Input",
                   "Cached",
                   "Output",
+                  "Units",
                   "Cost",
                   "Attribution",
                   "Request ID",
@@ -269,7 +271,7 @@ export default async function UsagePage({
                   <th
                     key={heading}
                     scope="col"
-                    className={`px-3 py-3 font-medium ${i >= 4 && i <= 7 ? "text-right" : ""}`}
+                    className={`px-3 py-3 font-medium ${i >= 4 && i <= 8 ? "text-right" : ""}`}
                   >
                     {heading}
                   </th>
@@ -300,6 +302,9 @@ export default async function UsagePage({
                   </td>
                   <td className="px-3 py-2 text-right">
                     {count(event.outputTokens)}
+                  </td>
+                  <td className="px-3 py-2 text-right text-xs">
+                    {describeUnits(unitsFromEvent(event)).join(", ") || "—"}
                   </td>
                   <td className="px-3 py-2 text-right font-medium">
                     {event.costUsd === null ? (

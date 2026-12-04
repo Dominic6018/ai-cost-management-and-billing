@@ -1,5 +1,6 @@
 import type { SpendReport } from "@/db/reports";
 import type { UsageEventsPage } from "@/db/usage-events";
+import { hasUnits, unitsFromEvent } from "@/lib/units";
 import {
   parseReportLimit,
   parseSpendQuery,
@@ -104,6 +105,8 @@ export function createUsageReportHandler(deps: ReportHandlerDeps) {
         cachedImageInputTokens: row.cachedImageInputTokens,
         imageOutputTokens: row.imageOutputTokens,
         outputTokens: row.outputTokens,
+        units: hasUnits(unitsFromEvent(row)) ? unitsFromEvent(row) : null,
+        unitCostUsd: row.unitCostUsd,
         costUsd: row.costUsd,
         pricingStatus: row.pricingStatus,
         requestId: row.requestId,

@@ -11,6 +11,7 @@
 
 import type { Provider } from "@/db/schema";
 import type { PricingRow } from "./pricing";
+import { unitQuantities, type UnitQuantity } from "./units";
 
 export const FOCUS_VERSION = "1.4";
 
@@ -130,7 +131,68 @@ export interface FocusUsage {
   imageInputTokens: number;
   cachedImageInputTokens: number;
   imageOutputTokens: number;
+  /** Per-unit usage, each listed as its own row at its unit price. */
+  imageCount?: number;
+  imageTier?: string | null;
+  megapixels?: string;
+  computeSeconds?: string;
+  requestUnits?: number;
 }
+
+/** A unit price in effect for one unit (and image tier) of an event. */
+export interface FocusUnitPrice {
+  id: string;
+  unit: UnitQuantity["unit"];
+  imageTier: string;
+  rateUsd: string;
+}
+
+const UNIT_SKUS: Record<
+  UnitQuantity["unit"],
+  { unit: string; meter: string; noun: string }
+> = {
+  image: { unit: "Images", meter: "Images", noun: "images" },
+  megapixel: { unit: "Megapixels", meter: "Megapixels", noun: "megapixels" },
+  second: { unit: "Seconds", meter: "Compute Seconds", noun: "seconds" },
+  request: { unit: "Requests", meter: "Requests", noun: "requests" },
+};
+
+/** The units an event used, from its FOCUS fields. */
+export function focusUnitQuantities(usage: FocusUsage): UnitQuantity[] {
+  return unitQuantities({
+    images: usage.imageCount ?? 0,
+    imageTier: usage.imageTier ?? null,
+    megapixels: usage.megapixels ?? "0",
+    seconds: usage.computeSeconds ?? "0",
+    requests: usage.requestUnits ?? 0,
+  });
+}
+
+/** Stands in for the token price of an event that is only units. */
+const NO_TOKEN_PRICE: FocusPricing = {
+  id: "",
+  effectiveFrom: new Date(0),
+  effectiveTo: null,
+  inputPerMTokUsd: "0",
+  outputPerMTokUsd: "0",
+  cachedInputPerMTokUsd: null,
+  cacheWritePerMTokUsd: null,
+  cacheWrite1hPerMTokUsd: null,
+  longContextThresholdTokens: null,
+  longInputPerMTokUsd: null,
+  longOutputPerMTokUsd: null,
+  longCachedInputPerMTokUsd: null,
+  longCacheWritePerMTokUsd: null,
+  longCacheWrite1hPerMTokUsd: null,
+  batchMultiplier: null,
+  webSearchPer1kUsd: null,
+  audioInputPerMTokUsd: null,
+  cachedAudioInputPerMTokUsd: null,
+  audioOutputPerMTokUsd: null,
+  imageInputPerMTokUsd: null,
+  cachedImageInputPerMTokUsd: null,
+  imageOutputPerMTokUsd: null,
+};
 
 /** A price row with its ID, which identifies the SKU price. */
 export interface FocusPricing extends PricingRow {
@@ -261,9 +323,20 @@ function tags(usage: FocusUsage): string | null {
  */
 export function focusRows(
   usage: FocusUsage,
-  pricing: FocusPricing,
+  /** Null for an event that is only units, with no tokens or searches. */
+  tokenPricing: FocusPricing | null,
+  unitPrices: readonly FocusUnitPrice[] = [],
 ): FocusRow[] {
   const provider = PROVIDERS[usage.provider];
+  if (
+    tokenPricing === null &&
+    (usage.inputTokens > 0 ||
+      usage.outputTokens > 0 ||
+      usage.webSearchRequests > 0)
+  ) {
+    throw new TypeError("Token usage needs a token price");
+  }
+  const pricing = tokenPricing ?? NO_TOKEN_PRICE;
   const { long, rates } = ratesFor(pricing, usage.inputTokens);
   const uncachedAudio = usage.audioInputTokens - usage.cachedAudioInputTokens;
   const uncachedImage = usage.imageInputTokens - usage.cachedImageInputTokens;
@@ -439,6 +512,41 @@ export function focusRows(
         SkuId: `${usage.provider}/${usage.model}/web-search`,
         SkuPriceId: `${pricing.id}/web-search`,
         SkuMeter: "Web Searches",
+      }),
+    );
+  }
+
+  // Each unit at its own rate, in exact millionths of a unit.
+  for (const quantity of focusUnitQuantities(usage)) {
+    const price = unitPrices.find(
+      (p) => p.unit === quantity.unit && p.imageTier === quantity.imageTier,
+    );
+    if (!price)
+      throw new TypeError(`${quantity.unit} usage needs a unit price`);
+    const sku = UNIT_SKUS[quantity.unit];
+    const rate = parseDecimal(price.rateUsd);
+    const amount = formatDecimal({
+      units: quantity.quantityMicros,
+      scale: MILLION_SCALE,
+    });
+    const skuName = quantity.imageTier
+      ? `${quantity.unit}/${quantity.imageTier}`
+      : quantity.unit;
+    rows.push(
+      row({
+        ListCost: formatDecimal({
+          units: rate.units * quantity.quantityMicros,
+          scale: rate.scale + MILLION_SCALE,
+        }),
+        ListUnitPrice: formatDecimal(rate),
+        PricingQuantity: amount,
+        PricingUnit: sku.unit,
+        ConsumedQuantity: amount,
+        ConsumedUnit: sku.unit,
+        ChargeDescription: `${usage.model} ${sku.noun}${quantity.imageTier ? ` ${quantity.imageTier}` : ""}${tier}`,
+        SkuId: `${usage.provider}/${usage.model}/${skuName}`,
+        SkuPriceId: price.id,
+        SkuMeter: sku.meter,
       }),
     );
   }

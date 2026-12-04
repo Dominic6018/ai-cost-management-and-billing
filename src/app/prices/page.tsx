@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DashboardShell } from "../dashboard-shell";
 import { db } from "@/db";
 import { listModelPrices } from "@/db/pricing";
+import { listUnitPrices } from "@/db/unit-pricing";
 import { DEFAULT_ORGANIZATION_ID } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/roles";
@@ -14,6 +15,7 @@ import {
   STALE_CHECK_DAYS,
   type PriceStatus,
 } from "@/lib/prices";
+import { UnitPrices } from "./unit-prices";
 
 export const metadata: Metadata = { title: "Prices" };
 
@@ -53,7 +55,11 @@ export default async function PricesPage() {
   // Who changed a shared price is the install owners' business.
   const showAuthors = user.organizationId === DEFAULT_ORGANIZATION_ID;
   const now = new Date();
-  const histories = priceHistories(await listModelPrices(db), now);
+  const [tokenPrices, unitPrices] = await Promise.all([
+    listModelPrices(db),
+    listUnitPrices(db),
+  ]);
+  const histories = priceHistories(tokenPrices, now);
 
   return (
     <DashboardShell user={user} current="/prices">
@@ -307,6 +313,13 @@ export default async function PricesPage() {
           </table>
         </div>
       )}
+
+      <UnitPrices
+        rows={unitPrices}
+        now={now}
+        canManage={canManage}
+        showAuthors={showAuthors}
+      />
     </DashboardShell>
   );
 }

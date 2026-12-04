@@ -450,3 +450,74 @@ describe("formatDecimal", () => {
     expect(formatDecimal({ units: 12_345_678n, scale: 6 })).toBe("12.345678");
   });
 });
+
+describe("focusRows with units", () => {
+  const imageOnly: FocusUsage = {
+    ...usage,
+    provider: "openai",
+    model: "dall-e-3",
+    inputTokens: 0,
+    cachedInputTokens: 0,
+    cacheWriteInputTokens: 0,
+    outputTokens: 0,
+    imageCount: 2,
+    imageTier: "1024x1024-hd",
+    megapixels: "0",
+    computeSeconds: "1.5",
+    requestUnits: 0,
+  };
+  const unitPrices = [
+    {
+      id: "a1",
+      unit: "image" as const,
+      imageTier: "1024x1024-hd",
+      rateUsd: "0.080000",
+    },
+    { id: "a2", unit: "second" as const, imageTier: "", rateUsd: "0.100000" },
+  ];
+
+  it("lists each unit as its own row, with no token price", () => {
+    const rows = focusRows(imageOnly, null, unitPrices);
+    expect(
+      rows.map((r) => [
+        r.SkuId,
+        r.SkuPriceId,
+        r.ConsumedQuantity,
+        r.ConsumedUnit,
+        r.ListUnitPrice,
+        r.ListCost,
+      ]),
+    ).toEqual([
+      [
+        "openai/dall-e-3/image/1024x1024-hd",
+        "a1",
+        "2",
+        "Images",
+        "0.08",
+        "0.16",
+      ],
+      ["openai/dall-e-3/second", "a2", "1.5", "Seconds", "0.1", "0.15"],
+    ]);
+    expect(rows[0].ChargeDescription).toBe("dall-e-3 images 1024x1024-hd");
+  });
+
+  it("adds unit rows after the token rows of a mixed request", () => {
+    const mixed = { ...imageOnly, inputTokens: 1000, outputTokens: 10 };
+    const rows = focusRows(mixed, pricing, unitPrices);
+    expect(rows.map((r) => r.ConsumedUnit)).toEqual([
+      "Tokens",
+      "Tokens",
+      "Images",
+      "Seconds",
+    ]);
+  });
+
+  it("refuses tokens without a token price and units without a rate", () => {
+    expect(() =>
+      focusRows({ ...imageOnly, inputTokens: 1 }, null, unitPrices),
+    ).toThrow(/token price/);
+    expect(() => focusRows(imageOnly, null, [unitPrices[0]])).toThrow(
+      /unit price/,
+    );
+  });
+});

@@ -1,4 +1,3 @@
-import type { EndPriceResult } from "@/db/pricing";
 import {
   parseEndPriceForm,
   readEndPriceForm,
@@ -15,7 +14,12 @@ export type SubmitEndPriceResult =
  */
 export async function submitEndPriceForm(
   formData: FormData,
-  save: (input: EndPriceInput) => Promise<EndPriceResult>,
+  // A token or unit price: both end the same way.
+  save: (
+    input: EndPriceInput,
+  ) => Promise<
+    { ok: true } | { ok: false; error: "not_found" | "invalid_end" }
+  >,
   now: Date = new Date(),
 ): Promise<SubmitEndPriceResult> {
   const parsed = parseEndPriceForm(formData, now);
