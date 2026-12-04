@@ -144,7 +144,10 @@ export default async function BreakdownPage({
             </Link>
           ))}
         </div>
-        <form method="get" className="flex items-center gap-2 text-sm">
+        <form
+          method="get"
+          className="flex flex-wrap items-center gap-2 text-sm"
+        >
           <input type="hidden" name="by" value={dimension.param} />
           <input type="hidden" name="range" value={range} />
           <label htmlFor="project" className="text-secondary">

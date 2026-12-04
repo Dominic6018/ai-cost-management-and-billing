@@ -224,8 +224,11 @@
   }
 }
 
-/* A white card on the page: the container for every panel and table. */
+/* A white card on the page: the container for every panel and table.
+   Positioned, so screen-reader-only labels inside a scrolling table stay
+   inside it instead of widening the page. */
 @utility card {
+  position: relative;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
