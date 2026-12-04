@@ -3,9 +3,17 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { microsToDecimal } from "@/lib/budget";
 import { calculateCostMicros, hasAudio, webSearchCostMicros } from "@/lib/cost";
 import { priceTierFor } from "@/lib/pricing";
+import {
+  sameUnits,
+  unitColumns,
+  unitCostMicros,
+  unitQuantities,
+  unitsFromEvent,
+} from "@/lib/units";
 import type { UsageInput } from "@/lib/usage";
 import { endReservation } from "./budget-reservations";
 import { findEffectivePricing } from "./pricing";
+import { findEffectiveUnitPrices } from "./unit-pricing";
 import { usageEvents, type UnpricedReason, type UsageEvent } from "./schema";
 
 /** Any Drizzle Postgres database, so callers and tests can pass their own. */
@@ -32,7 +40,13 @@ export type PricedFields = Omit<UsageInput, "projectId" | "requestId"> & {
 };
 
 export type PriceResult =
-  | { ok: true; costMicros: bigint; searchMicros: bigint }
+  | {
+      ok: true;
+      /** The whole cost: tokens, web searches and units. */
+      costMicros: bigint;
+      searchMicros: bigint;
+      unitMicros: bigint;
+    }
   | { ok: false; reason: UnpricedReason };
 
 /**
@@ -45,41 +59,79 @@ export async function priceUsage(
   usage: PricedFields,
 ): Promise<PriceResult> {
   const tier = priceTierFor(usage.serviceTier);
-  const lookup = await findEffectivePricing(db, {
-    provider: usage.provider,
-    model: usage.model,
-    at: usage.occurredAt,
-    serviceTier: tier,
-  });
-  if (!lookup.found) {
-    // A flex or fast request is never billed at the standard price.
-    return {
-      ok: false,
-      reason: tier === "standard" ? "no_pricing" : "no_tier_pricing",
-    };
-  }
-  if (usage.serviceTier === "batch" && lookup.pricing.batchMultiplier == null) {
+  const quantities = unitQuantities(usage.units);
+  // Batch discounts are token prices; a batch with units has no rate.
+  if (usage.serviceTier === "batch" && quantities.length > 0) {
     return { ok: false, reason: "no_batch_pricing" };
   }
-  // Searches are charged on top of tokens; without a price they'd be
-  // recorded as free.
-  const searchPrice = lookup.row.webSearchPer1kUsd;
-  if (usage.webSearchRequests > 0 && searchPrice === null) {
-    return { ok: false, reason: "no_web_search_pricing" };
+  // A record that is only units (an image, a second of compute) needs no
+  // token price; any tokens or searches, or no units at all, do.
+  const needsTokenPrice =
+    quantities.length === 0 ||
+    usage.inputTokens > 0 ||
+    usage.outputTokens > 0 ||
+    usage.webSearchRequests > 0;
+
+  let tokenMicros = 0n;
+  let searchMicros = 0n;
+  if (needsTokenPrice) {
+    const lookup = await findEffectivePricing(db, {
+      provider: usage.provider,
+      model: usage.model,
+      at: usage.occurredAt,
+      serviceTier: tier,
+    });
+    if (!lookup.found) {
+      // A flex or fast request is never billed at the standard price.
+      return {
+        ok: false,
+        reason: tier === "standard" ? "no_pricing" : "no_tier_pricing",
+      };
+    }
+    if (
+      usage.serviceTier === "batch" &&
+      lookup.pricing.batchMultiplier == null
+    ) {
+      return { ok: false, reason: "no_batch_pricing" };
+    }
+    // Searches are charged on top of tokens; without a price they'd be
+    // recorded as free.
+    const searchPrice = lookup.row.webSearchPer1kUsd;
+    if (usage.webSearchRequests > 0 && searchPrice === null) {
+      return { ok: false, reason: "no_web_search_pricing" };
+    }
+    // Audio tokens are billed at audio rates; without them they'd be
+    // billed as (much cheaper) text.
+    if (hasAudio(usage) && !lookup.pricing.audio) {
+      return { ok: false, reason: "no_audio_pricing" };
+    }
+    searchMicros =
+      usage.webSearchRequests > 0 && searchPrice !== null
+        ? webSearchCostMicros(usage.webSearchRequests, searchPrice)
+        : 0n;
+    tokenMicros = calculateCostMicros(usage, lookup.pricing);
   }
-  // Audio tokens are billed at audio rates; without them they'd be
-  // billed as (much cheaper) text.
-  if (hasAudio(usage) && !lookup.pricing.audio) {
-    return { ok: false, reason: "no_audio_pricing" };
+
+  // Every unit needs its own rate at occurredAt; one missing leaves the
+  // whole record unpriced rather than part priced.
+  let unitMicros = 0n;
+  if (quantities.length > 0) {
+    const units = await findEffectiveUnitPrices(db, {
+      provider: usage.provider,
+      model: usage.model,
+      at: usage.occurredAt,
+      serviceTier: tier,
+      quantities,
+    });
+    if (!units.found) return { ok: false, reason: "no_unit_pricing" };
+    unitMicros = unitCostMicros(units.priced);
   }
-  const searchMicros =
-    usage.webSearchRequests > 0 && searchPrice !== null
-      ? webSearchCostMicros(usage.webSearchRequests, searchPrice)
-      : 0n;
+
   return {
     ok: true,
-    costMicros: calculateCostMicros(usage, lookup.pricing) + searchMicros,
+    costMicros: tokenMicros + searchMicros + unitMicros,
     searchMicros,
+    unitMicros,
   };
 }
 
@@ -89,12 +141,14 @@ export function costColumns(price: PriceResult) {
     ? {
         costUsd: microsToDecimal(price.costMicros),
         webSearchCostUsd: microsToDecimal(price.searchMicros),
+        unitCostUsd: microsToDecimal(price.unitMicros),
         pricingStatus: "priced" as const,
         unpricedReason: null,
       }
     : {
         costUsd: null,
         webSearchCostUsd: "0",
+        unitCostUsd: "0",
         pricingStatus: "unpriced" as const,
         unpricedReason: price.reason,
       };
@@ -154,7 +208,8 @@ function replay(existing: UsageEvent, usage: UsageInput): RecordUsageResult {
     existing.audioOutputTokens === usage.audioOutputTokens &&
     existing.imageInputTokens === usage.imageInputTokens &&
     existing.cachedImageInputTokens === usage.cachedImageInputTokens &&
-    existing.imageOutputTokens === usage.imageOutputTokens;
+    existing.imageOutputTokens === usage.imageOutputTokens &&
+    sameUnits(unitsFromEvent(existing), usage.units);
   return sameUsage
     ? { ok: true, event: existing, replayed: true }
     : { ok: false, error: "request_id_conflict" };
@@ -223,6 +278,7 @@ async function storeUsage(
         imageInputTokens: usage.imageInputTokens,
         cachedImageInputTokens: usage.cachedImageInputTokens,
         imageOutputTokens: usage.imageOutputTokens,
+        ...unitColumns(usage.units),
         requestId: usage.requestId ?? null,
         occurredAt: usage.occurredAt,
         metadata: usage.metadata ?? null,

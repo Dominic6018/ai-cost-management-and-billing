@@ -6,6 +6,7 @@ import { audited } from "./audit";
 import { projects, usageEvents, type UnpricedReason } from "./schema";
 import { inOrganization, type OrganizationScope } from "./scope";
 import { costColumns, priceUsage } from "./usage";
+import { unitsFromEvent } from "@/lib/units";
 
 /** Unpriced usage since `since`: kept, but in no total until it's priced. */
 export interface UnpricedSummary {
@@ -115,6 +116,7 @@ export async function repriceUnpriced<
           feature: event.feature ?? undefined,
           runId: event.runId ?? undefined,
           tags: event.tags ?? undefined,
+          units: unitsFromEvent(event),
         });
         if (!price.ok) {
           result.stillUnpriced[price.reason] =

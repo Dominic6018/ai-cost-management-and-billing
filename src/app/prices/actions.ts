@@ -5,12 +5,20 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { audited, userActor } from "@/db/audit";
 import { addModelPrice, endModelPrice } from "@/db/pricing";
-import { priceAddedEntry, priceEndedEntry } from "@/lib/audit";
+import { addUnitPrice, endUnitPrice } from "@/db/unit-pricing";
+import {
+  priceAddedEntry,
+  priceEndedEntry,
+  unitPriceAddedEntry,
+  unitPriceEndedEntry,
+} from "@/lib/audit";
 import { requirePermission } from "@/lib/auth";
 import type { EndPriceFormState } from "@/lib/price-end-form";
 import type { PriceFormState } from "@/lib/price-form";
+import type { UnitPriceFormState } from "@/lib/unit-price-form";
 import { submitPriceForm } from "./submit";
 import { submitEndPriceForm } from "./submit-end";
+import { submitUnitPriceForm } from "./submit-unit";
 
 // Server actions can be called from any route, so each checks the session
 // and role itself rather than relying on the page that renders its form.
@@ -46,6 +54,47 @@ export async function endPriceAction(
       return {
         result: ended,
         entry: ended.ok ? priceEndedEntry(ended.price) : null,
+      };
+    }),
+  );
+  if (!result.ok) return result.state;
+
+  revalidatePath("/prices");
+  redirect("/prices");
+}
+
+export async function addUnitPriceAction(
+  _previous: UnitPriceFormState | undefined,
+  formData: FormData,
+): Promise<UnitPriceFormState> {
+  const user = await requirePermission("prices:manage");
+  const result = await submitUnitPriceForm(formData, (input) =>
+    audited(db, userActor(user), async (tx) => {
+      const added = await addUnitPrice(tx, input, user.id);
+      return {
+        result: added,
+        entry: added.ok ? unitPriceAddedEntry(added.price) : null,
+      };
+    }),
+  );
+  if (!result.ok) return result.state;
+
+  revalidatePath("/prices");
+  redirect("/prices");
+}
+
+export async function endUnitPriceAction(
+  id: string,
+  _previous: EndPriceFormState | undefined,
+  formData: FormData,
+): Promise<EndPriceFormState> {
+  const user = await requirePermission("prices:manage");
+  const result = await submitEndPriceForm(formData, (input) =>
+    audited(db, userActor(user), async (tx) => {
+      const ended = await endUnitPrice(tx, id, input, user.id);
+      return {
+        result: ended,
+        entry: ended.ok ? unitPriceEndedEntry(ended.price) : null,
       };
     }),
   );

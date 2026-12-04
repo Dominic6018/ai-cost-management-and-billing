@@ -43,6 +43,12 @@ export interface UsageEventRow {
   imageInputTokens: number;
   cachedImageInputTokens: number;
   imageOutputTokens: number;
+  imageCount: number;
+  imageTier: string | null;
+  megapixels: string;
+  computeSeconds: string;
+  requestUnits: number;
+  unitCostUsd: string;
   outputTokens: number;
   /** Null while unpriced. */
   costUsd: string | null;
@@ -104,6 +110,12 @@ export function usageEventsQuery(
         imageInputTokens: usageEvents.imageInputTokens,
         cachedImageInputTokens: usageEvents.cachedImageInputTokens,
         imageOutputTokens: usageEvents.imageOutputTokens,
+        imageCount: usageEvents.imageCount,
+        imageTier: usageEvents.imageTier,
+        megapixels: usageEvents.megapixels,
+        computeSeconds: usageEvents.computeSeconds,
+        requestUnits: usageEvents.requestUnits,
+        unitCostUsd: usageEvents.unitCostUsd,
         outputTokens: usageEvents.outputTokens,
         costUsd: usageEvents.costUsd,
         pricingStatus: usageEvents.pricingStatus,

@@ -269,3 +269,60 @@ describe("parseUsagePayload", () => {
     );
   });
 });
+
+describe("parseUsagePayload with units", () => {
+  const image = { provider: "openai", model: "dall-e-3" };
+
+  it("takes a units-only record without token counts", () => {
+    const result = parseUsagePayload(
+      { ...image, units: { images: 1, imageTier: "1024x1024-hd" } },
+      now,
+    );
+    expect(result.ok && result.usage).toMatchObject({
+      inputTokens: 0,
+      outputTokens: 0,
+      units: {
+        images: 1,
+        imageTier: "1024x1024-hd",
+        megapixels: "0.000000",
+        seconds: "0.000000",
+        requests: 0,
+      },
+    });
+  });
+
+  it("takes tokens and units together", () => {
+    const result = parseUsagePayload(
+      { ...valid, units: { seconds: 2.5 } },
+      now,
+    );
+    expect(result.ok && result.usage).toMatchObject({
+      inputTokens: 1200,
+      outputTokens: 300,
+      units: { seconds: "2.500000" },
+    });
+  });
+
+  it("still requires token counts without units", () => {
+    expect(fieldErrors(image)).toMatchObject({
+      inputTokens: ["inputTokens is required unless the record has units"],
+      outputTokens: ["outputTokens is required unless the record has units"],
+    });
+  });
+
+  it("refuses a cost or an unknown unit from the caller", () => {
+    expect(
+      fieldErrors({ ...image, units: { images: 1, costUsd: 0.04 } }),
+    ).toHaveProperty("units");
+    expect(fieldErrors({ ...image, units: { frames: 10 } })).toHaveProperty(
+      "units",
+    );
+    expect(fieldErrors({ ...valid, unitCostUsd: "0.04" })).toBeDefined();
+  });
+
+  it("refuses an image tier without images", () => {
+    expect(
+      fieldErrors({ ...image, units: { seconds: 1, imageTier: "hd" } }),
+    ).toHaveProperty("units");
+  });
+});

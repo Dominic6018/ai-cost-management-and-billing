@@ -41,6 +41,7 @@ __all__ = [
     "Reservation",
     "RunBudget",
     "StreamUsage",
+    "Units",
     "Usage",
     "usage_from_anthropic",
     "usage_from_gemini",
@@ -50,6 +51,38 @@ __all__ = [
 ]
 
 logger = logging.getLogger("cost_tracker")
+
+
+@dataclass
+class Units:
+    """Usage priced per unit rather than per token, such as generated images.
+
+    A small, fixed set of units. Each needs a unit price for the model on the
+    Prices page; without one the request is stored unpriced. There is no cost
+    field: MeterVanta prices units itself.
+    """
+
+    #: Images generated.
+    images: int = 0
+    #: The size or quality the images are priced at, as named on the unit
+    #: price, e.g. "1024x1024-hd".
+    image_tier: Optional[str] = None
+    #: Megapixels generated or processed; up to 6 decimals.
+    megapixels: Union[int, float, Decimal] = 0
+    #: Seconds of compute or media, e.g. video; up to 6 decimals.
+    seconds: Union[int, float, Decimal] = 0
+    #: Requests charged per call.
+    requests: int = 0
+
+    def to_payload(self) -> Dict[str, Any]:
+        payload = {
+            "images": self.images or None,
+            "imageTier": self.image_tier,
+            "megapixels": float(self.megapixels) or None,
+            "seconds": float(self.seconds) or None,
+            "requests": self.requests or None,
+        }
+        return {key: value for key, value in payload.items() if value is not None}
 
 
 @dataclass
@@ -99,6 +132,9 @@ class Usage:
     image_output_tokens: int = 0
     #: The reserve_budget() hold this usage settles.
     reservation_id: Optional[str] = None
+    #: Per-unit usage (images, megapixels, seconds, requests). Pass 0 for
+    #: input_tokens and output_tokens when the request used no tokens.
+    units: Optional[Units] = None
 
     def to_payload(self) -> Dict[str, Any]:
         occurred_at = self.occurred_at
@@ -133,6 +169,7 @@ class Usage:
             "runId": self.run_id,
             "tags": self.tags,
             "reservationId": self.reservation_id,
+            "units": self.units.to_payload() if self.units else None,
         }
         return {key: value for key, value in payload.items() if value is not None}
 

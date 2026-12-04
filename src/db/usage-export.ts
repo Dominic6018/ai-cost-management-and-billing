@@ -33,6 +33,13 @@ export const USAGE_CSV_COLUMNS = [
   "run_id",
   "tags",
   "request_id",
+  // Per-unit usage, after the original columns so positions don't move.
+  "image_count",
+  "image_tier",
+  "megapixels",
+  "compute_seconds",
+  "request_units",
+  "unit_cost_usd",
 ] as const;
 
 /** Rows fetched per query; the export streams them as it goes. */
@@ -67,6 +74,12 @@ function line(row: UsageEventRow): string {
     // A JSON object, quoted as one cell.
     row.tags ? JSON.stringify(row.tags) : null,
     row.requestId,
+    row.imageCount,
+    row.imageTier,
+    row.megapixels,
+    row.computeSeconds,
+    row.requestUnits,
+    row.unitCostUsd,
   ]);
 }
 

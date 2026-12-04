@@ -1,4 +1,5 @@
 import type { RecordUsageResult } from "@/db/usage";
+import { hasUnits, unitsFromEvent } from "@/lib/units";
 import { parseUsagePayload, type UsageInput } from "@/lib/usage";
 import { authorizeApiKey, errorResponse, type ApiKeyDeps } from "../authorize";
 
@@ -89,6 +90,10 @@ export function createUsageHandler(deps: UsageHandlerDeps) {
           imageInputTokens: event.imageInputTokens,
           cachedImageInputTokens: event.cachedImageInputTokens,
           imageOutputTokens: event.imageOutputTokens,
+          // Null for records with no per-unit usage.
+          units: hasUnits(unitsFromEvent(event)) ? unitsFromEvent(event) : null,
+          // The part of costUsd from units; "0.000000" without units.
+          unitCostUsd: event.unitCostUsd,
           // Null while unpriced; `unpricedReason` names the missing price.
           costUsd: event.costUsd,
           pricingStatus: event.pricingStatus,

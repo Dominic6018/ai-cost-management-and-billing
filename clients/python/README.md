@@ -89,6 +89,18 @@ OpenAI audio tokens are read from Chat Completions (`prompt_tokens_details.audio
 
 OpenAI Images API responses (`images.generate`, `images.edit`) are read too: image input from `input_tokens_details.image_tokens`, and the output as image tokens. They name no model, so pass it to `track()` (`model="gpt-image-2"`). Image tokens are billed at the model's image rates; on a model without them (a vision model) they're billed as text.
 
+## Units
+
+For usage billed per unit rather than per token, such as image generation, pass `units=Units(...)`: `images` (with an optional `image_tier`, e.g. `"1024x1024-hd"`), `megapixels`, `seconds` or `requests`. There's no cost field; the server prices each unit at the dated unit rate on the Prices page, and stores the request as unpriced (`no_unit_pricing`) if one is missing.
+
+```python
+from cost_tracker import Units, Usage
+
+tracker.record(Usage("openai", "dall-e-3", 0, 0, units=Units(images=2, image_tier="1024x1024-hd"), request_id=result.id))
+```
+
+Tokens and units can go on the same request.
+
 ## Tags
 
 Free-form labels for anything attribution doesn't cover: up to 20, keys of 1–64 letters, digits and `_ . / -`, values up to 200 characters. Scoped trackers and calls merge tags key by key, the call's own values winning:

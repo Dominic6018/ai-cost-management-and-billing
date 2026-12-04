@@ -431,6 +431,22 @@ describe("record", () => {
     });
   });
 
+  it("sends per-unit usage as the API takes it", async () => {
+    const { tracker, fetch } = setup([stored("0.080000")]);
+    const image: Usage = {
+      provider: "openai",
+      model: "dall-e-3",
+      inputTokens: 0,
+      outputTokens: 0,
+      units: { images: 1, imageTier: "1024x1024-hd" },
+      requestId: "img_1",
+    };
+    expect(usagePayloadSchema.safeParse(image).success).toBe(true);
+    await tracker.record(image);
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual(image);
+  });
+
   it("retries network errors, 429s and 5xx when there's a request ID", async () => {
     const { tracker, fetch } = setup([
       new TypeError("fetch failed"),

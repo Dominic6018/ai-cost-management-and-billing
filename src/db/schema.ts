@@ -261,6 +261,84 @@ export const modelPricing = pgTable(
   ],
 );
 
+/**
+ * Prices per unit rather than per token: per image (optionally per
+ * resolution tier), per megapixel, per second of compute or per request.
+ * Dated exactly like token prices, with one history per provider, model,
+ * tier, unit and image tier; a request is priced with the rate in effect
+ * when it occurred.
+ */
+export const modelUnitPricing = pgTable(
+  "model_unit_pricing",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    provider: providerEnum("provider").notNull(),
+    model: text("model").notNull(),
+    serviceTier: text("service_tier")
+      .$type<PriceTier>()
+      .notNull()
+      .default("standard"),
+    unit: text("unit").$type<UsageUnit>().notNull(),
+    // A resolution or quality tier for per-image prices, e.g.
+    // "1024x1024-hd"; "" for one price for every image, and always "" for
+    // other units.
+    imageTier: text("image_tier").notNull().default(""),
+    // USD per unit, with 6 decimals like token rates.
+    rateUsd: numeric("rate_usd", { precision: 12, scale: 6 }).notNull(),
+    effectiveFrom: timestamp("effective_from", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    effectiveTo: timestamp("effective_to", { withTimezone: true }),
+    sourceUrl: text("source_url").notNull(),
+    checkedOn: date("checked_on", { mode: "string" }).notNull(),
+    // Null for seeded prices.
+    recordedBy: uuid("recorded_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    endSourceUrl: text("end_source_url"),
+    endCheckedOn: date("end_checked_on", { mode: "string" }),
+    endedBy: uuid("ended_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("model_unit_pricing_key_from_idx").on(
+      t.provider,
+      t.model,
+      t.serviceTier,
+      t.unit,
+      t.imageTier,
+      t.effectiveFrom,
+    ),
+    check(
+      "model_unit_pricing_service_tier_valid",
+      sql`${t.serviceTier} in ('standard', 'flex', 'fast')`,
+    ),
+    check(
+      "model_unit_pricing_unit_valid",
+      sql`${t.unit} in ('image', 'megapixel', 'second', 'request')`,
+    ),
+    check(
+      "model_unit_pricing_image_tier_valid",
+      sql`(${t.unit} = 'image' AND ${t.imageTier} ~ '^([a-z0-9][a-z0-9._-]{0,39})?$') OR (${t.unit} <> 'image' AND ${t.imageTier} = '')`,
+    ),
+    check("model_unit_pricing_rate_non_negative", sql`${t.rateUsd} >= 0`),
+    check(
+      "model_unit_pricing_source_url_http",
+      sql`${t.sourceUrl} ~ '^https?://'`,
+    ),
+    check(
+      "model_unit_pricing_end_source_url_http",
+      sql`${t.endSourceUrl} IS NULL OR ${t.endSourceUrl} ~ '^https?://'`,
+    ),
+    check(
+      "model_unit_pricing_effective_range",
+      sql`${t.effectiveTo} IS NULL OR ${t.effectiveTo} > ${t.effectiveFrom}`,
+    ),
+  ],
+);
+
 /** One recorded API call (or aggregated batch) and its computed cost. */
 export const usageEvents = pgTable(
   "usage_events",
@@ -312,6 +390,21 @@ export const usageEvents = pgTable(
     })
       .notNull()
       .default("0"),
+    // Units priced per unit rather than per token (see model_unit_pricing),
+    // and the part of cost_usd they cost. Megapixels and seconds keep 6
+    // decimals; images carry the resolution tier they were priced at.
+    imageCount: integer("image_count").notNull().default(0),
+    imageTier: text("image_tier"),
+    megapixels: numeric("megapixels", { precision: 14, scale: 6 })
+      .notNull()
+      .default("0"),
+    computeSeconds: numeric("compute_seconds", { precision: 14, scale: 6 })
+      .notNull()
+      .default("0"),
+    requestUnits: integer("request_units").notNull().default(0),
+    unitCostUsd: numeric("unit_cost_usd", { precision: 14, scale: 6 })
+      .notNull()
+      .default("0"),
     // Null while the event is unpriced: kept, but out of every total.
     costUsd: numeric("cost_usd", { precision: 14, scale: 6 }),
     pricingStatus: text("pricing_status")
@@ -361,7 +454,11 @@ export const usageEvents = pgTable(
       .where(sql`${t.pricingStatus} = 'unpriced'`),
     check(
       "usage_events_pricing_status_valid",
-      sql`(${t.pricingStatus} = 'priced' and ${t.costUsd} is not null and ${t.unpricedReason} is null) or (${t.pricingStatus} = 'unpriced' and ${t.costUsd} is null and ${t.unpricedReason} is not null and ${t.unpricedReason} in ('no_pricing', 'no_tier_pricing', 'no_batch_pricing', 'no_audio_pricing', 'no_web_search_pricing'))`,
+      sql`(${t.pricingStatus} = 'priced' and ${t.costUsd} is not null and ${t.unpricedReason} is null) or (${t.pricingStatus} = 'unpriced' and ${t.costUsd} is null and ${t.unpricedReason} is not null and ${t.unpricedReason} in ('no_pricing', 'no_tier_pricing', 'no_batch_pricing', 'no_audio_pricing', 'no_web_search_pricing', 'no_unit_pricing'))`,
+    ),
+    check(
+      "usage_events_units_valid",
+      sql`${t.imageCount} >= 0 AND ${t.megapixels} >= 0 AND ${t.computeSeconds} >= 0 AND ${t.requestUnits} >= 0 AND ${t.unitCostUsd} >= 0 AND ${t.unitCostUsd} + ${t.webSearchCostUsd} <= coalesce(${t.costUsd}, 0) AND (${t.imageTier} IS NULL OR (${t.imageCount} > 0 AND ${t.imageTier} ~ '^[a-z0-9][a-z0-9._-]{0,39}$'))`,
     ),
     check(
       "usage_events_service_tier_valid",
@@ -607,11 +704,16 @@ export const UNPRICED_REASONS = [
   "no_batch_pricing",
   "no_audio_pricing",
   "no_web_search_pricing",
+  "no_unit_pricing",
 ] as const;
 export type UnpricedReason = (typeof UNPRICED_REASONS)[number];
 
 export const SERVICE_TIERS = ["standard", "batch", "flex", "fast"] as const;
 export type ServiceTier = (typeof SERVICE_TIERS)[number];
+
+/** The units priced per unit rather than per token: a small, fixed set. */
+export const USAGE_UNITS = ["image", "megapixel", "second", "request"] as const;
+export type UsageUnit = (typeof USAGE_UNITS)[number];
 
 /** The tiers with their own price rows; batch uses the standard row. */
 export const PRICE_TIERS = ["standard", "flex", "fast"] as const;
@@ -622,6 +724,8 @@ export const AUDIT_ACTIONS = [
   "project.updated",
   "price.added",
   "price.ended",
+  "unit_price.added",
+  "unit_price.ended",
   "account.created",
   "account.role_changed",
   "account.password_reset",
@@ -686,7 +790,7 @@ export const auditLog = pgTable(
     ),
     check(
       "audit_log_action_valid",
-      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created')`,
+      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended')`,
     ),
   ],
 );
@@ -1495,6 +1599,7 @@ export type BillingPortalLink = typeof billingPortalLinks.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type NewProject = typeof projects.$inferInsert;
 export type ModelPricing = typeof modelPricing.$inferSelect;
+export type ModelUnitPricing = typeof modelUnitPricing.$inferSelect;
 export type NewModelPricing = typeof modelPricing.$inferInsert;
 export type UsageEvent = typeof usageEvents.$inferSelect;
 export type Outcome = typeof outcomes.$inferSelect;

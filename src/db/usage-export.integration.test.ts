@@ -67,7 +67,7 @@ describe("usageCsv", () => {
     const lines = (await exportText(day)).trimEnd().split("\r\n");
     expect(lines[0]).toBe(USAGE_CSV_COLUMNS.join(","));
     // 7 events with a page size of 3: three queries, no row lost or repeated.
-    const ids = lines.slice(1).map((line) => line.split(",").at(-1));
+    const ids = lines.slice(1).map((line) => line.split(",").at(-7));
     expect(ids).toEqual([
       "exp-6",
       "exp-5",
@@ -82,7 +82,7 @@ describe("usageCsv", () => {
   it("writes exact costs, cache writes, quoted names and attribution", async () => {
     const lines = (await exportText(day)).trimEnd().split("\r\n");
     expect(lines[1]).toBe(
-      '2038-04-01T06:00:00.000Z,"Export, Inc.",anthropic,claude-haiku-5-5,1006,100,50,0,standard,0,0,0,0,0,0,0,10,0.000006,priced,cus_0,,chat,,"{""env"":""prod"",""team"":""search""}",exp-6',
+      '2038-04-01T06:00:00.000Z,"Export, Inc.",anthropic,claude-haiku-5-5,1006,100,50,0,standard,0,0,0,0,0,0,0,10,0.000006,priced,cus_0,,chat,,"{""env"":""prod"",""team"":""search""}",exp-6,0,,0.000000,0.000000,0,0.000000',
     );
   });
 
@@ -95,7 +95,7 @@ describe("usageCsv", () => {
   it("applies the usage page's filters", async () => {
     const text = await exportText({ ...day, customerId: "cus_1" });
     const lines = text.trimEnd().split("\r\n");
-    expect(lines.slice(1).map((l) => l.split(",").at(-1))).toEqual([
+    expect(lines.slice(1).map((l) => l.split(",").at(-7))).toEqual([
       "exp-5",
       "exp-3",
       "exp-1",
