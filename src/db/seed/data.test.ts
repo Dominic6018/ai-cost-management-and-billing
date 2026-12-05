@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculateCostUsd, type TokenPricing } from "@/lib/cost";
-import { providerEnum } from "../schema";
-import { sampleProjects, seedPrices } from "./data";
+import { PRICE_TIERS, providerEnum, USAGE_UNITS } from "../schema";
+import { sampleProjects, seedPrices, seedUnitPrices } from "./data";
 
 const OFFICIAL_SOURCES: Record<string, string> = {
   anthropic: "https://platform.claude.com/",
@@ -399,5 +399,51 @@ describe("OpenAI long-context prices", () => {
         pricing("gpt-5.5"),
       ),
     ).toBe(0.92001);
+  });
+});
+
+describe("seed unit prices", () => {
+  it("uses an official source, a valid check date and a start on or after it", () => {
+    for (const price of seedUnitPrices) {
+      expect(providerEnum.enumValues).toContain(price.provider);
+      expect(price.source.startsWith(OFFICIAL_SOURCES[price.provider])).toBe(
+        true,
+      );
+      expect(price.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(Date.parse(price.effectiveFrom)).toBeGreaterThanOrEqual(
+        Date.parse(`${price.checkedOn}T00:00:00Z`),
+      );
+    }
+  });
+
+  it("uses known units and tiers, and image tiers only on images", () => {
+    for (const price of seedUnitPrices) {
+      expect(USAGE_UNITS).toContain(price.unit);
+      expect(PRICE_TIERS).toContain(price.serviceTier ?? "standard");
+      if (price.unit !== "image") expect(price.imageTier).toBeUndefined();
+      if (price.imageTier !== undefined) {
+        expect(price.imageTier).toMatch(/^[a-z0-9][a-z0-9._-]{0,39}$/);
+      }
+    }
+  });
+
+  it("stores rates as non-negative decimals within numeric(12, 6)", () => {
+    for (const price of seedUnitPrices) {
+      expect(isDecimal(price.rateUsd)).toBe(true);
+    }
+  });
+
+  it("has one price per model, tier, unit, image tier and start", () => {
+    const keys = seedUnitPrices.map((p) =>
+      [
+        p.provider,
+        p.model,
+        p.serviceTier ?? "standard",
+        p.unit,
+        p.imageTier ?? "",
+        p.effectiveFrom,
+      ].join("|"),
+    );
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

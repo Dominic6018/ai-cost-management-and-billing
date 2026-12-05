@@ -6,8 +6,9 @@ import { afterAll, describe, expect, it } from "vitest";
 import { calculateCostUsd } from "@/lib/cost";
 import { parseEnv } from "@/lib/env";
 import { findEffectivePricing } from "../pricing";
-import { modelPricing, projects } from "../schema";
-import { sampleProjects, seedPrices } from "./data";
+import { modelPricing, modelUnitPricing, projects } from "../schema";
+import { findEffectiveUnitPrices } from "../unit-pricing";
+import { sampleProjects, seedPrices, seedUnitPrices } from "./data";
 import { seed } from "./seed";
 
 // Runs against the database in DATABASE_URL after `npm run db:migrate`.
@@ -44,9 +45,56 @@ describe("seed", () => {
     expect(rerun).toEqual({
       projectsInserted: 0,
       pricesInserted: 0,
+      unitPricesInserted: 0,
       filled: 0,
     });
     expect(await countSeedPrices()).toBe(seedPrices.length);
+  });
+
+  it("inserts the seed unit prices, keeping existing ones", async () => {
+    await seed(db);
+    const rows = await db
+      .select()
+      .from(modelUnitPricing)
+      .where(
+        inArray(
+          modelUnitPricing.model,
+          seedUnitPrices.map((p) => p.model),
+        ),
+      );
+    for (const price of seedUnitPrices) {
+      expect(
+        rows.find(
+          (row) =>
+            row.provider === price.provider &&
+            row.serviceTier === (price.serviceTier ?? "standard") &&
+            row.unit === price.unit &&
+            row.imageTier === (price.imageTier ?? "") &&
+            row.effectiveFrom.getTime() ===
+              new Date(price.effectiveFrom).getTime(),
+        ),
+      ).toMatchObject({
+        sourceUrl: price.source,
+        checkedOn: price.checkedOn,
+        recordedBy: null,
+      });
+    }
+    expect((await seed(db)).unitPricesInserted).toBe(0);
+  });
+
+  it("prices a gemini-2.5-flash-image image at the seeded rate", async () => {
+    await seed(db);
+    const result = await findEffectiveUnitPrices(db, {
+      provider: "google",
+      model: "gemini-2.5-flash-image",
+      at: new Date("2026-12-06T12:00:00Z"),
+      quantities: [
+        { unit: "image", imageTier: "", quantityMicros: 1_000_000n },
+      ],
+    });
+    expect(result.found && result.priced.map((p) => p.rateUsd)).toEqual([
+      "0.039000",
+    ]);
   });
 
   it("creates the sample projects", async () => {
@@ -123,6 +171,7 @@ describe("seed", () => {
       expect(await seed(db)).toEqual({
         projectsInserted: 0,
         pricesInserted: 0,
+        unitPricesInserted: 0,
         filled: 1,
       });
       expect(await row()).toMatchObject({

@@ -138,7 +138,7 @@ jobs:
       - name: Seed the database
         run: npm run db:seed
       - name: Re-seed (should insert nothing)
-        run: npm run db:seed | tee seed.log && grep -q "Seeded 0 project(s) and 0 of" seed.log
+        run: npm run db:seed | tee seed.log && grep -q "Seeded 0 project(s) and 0 of" seed.log && grep -q ", with 0 of" seed.log
       - run: npm run test:integration
       - name: Smoke-test POST /api/usage against the seeded database
         run: |

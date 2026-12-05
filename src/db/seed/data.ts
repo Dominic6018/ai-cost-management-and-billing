@@ -1,4 +1,4 @@
-import type { NewProject, Provider } from "../schema";
+import type { NewProject, Provider, UsageUnit } from "../schema";
 
 /**
  * A model price taken from a provider's official pricing page.
@@ -788,4 +788,57 @@ export const seedPrices: SeedPrice[] = [
     checkedOn: TIERS_CHECKED_ON,
   },
   ...OPENAI_CACHE_WRITE_PRICES,
+];
+
+/** A per-unit price (images, megapixels, seconds or requests) in the seed. */
+export interface SeedUnitPrice {
+  provider: Provider;
+  model: string;
+  /** Omit for the standard tier. Batch usage with units is never priced. */
+  serviceTier?: "flex" | "fast";
+  unit: UsageUnit;
+  /** The resolution or quality tier a per-image price is for; omit for any. */
+  imageTier?: string;
+  /** USD per unit. */
+  rateUsd: string;
+  effectiveFrom: string;
+  effectiveTo?: string;
+  source: string;
+  checkedOn: string;
+}
+
+// Unit prices were checked on this day.
+const UNITS_CHECKED_ON = "2026-12-05";
+const UNITS_FROM = `${UNITS_CHECKED_ON}T00:00:00Z`;
+
+// Image models with a flat price per image. Google's gemini-2.5-flash-image
+// is the only one either provider's page lists that way: "$0.039 per
+// image" on Standard and "$0.0195 per image" on Flex, for images up to
+// 1024x1024 (its only size), so the price has no image tier. Its Batch
+// price isn't seeded (usage with units through a Batch API is kept
+// unpriced), nor is Priority, which the tracker has no tier for. Google
+// shuts the model down on March 15, 2027. Its prompt tokens have no seeded
+// token price, so record it with units only. Every other image model on
+// both pages, OpenAI's gpt-image models and Google's newer Gemini image
+// models, bills in tokens and gives per-image figures only as estimates.
+export const seedUnitPrices: SeedUnitPrice[] = [
+  {
+    provider: "google",
+    model: "gemini-2.5-flash-image",
+    unit: "image",
+    rateUsd: "0.039",
+    effectiveFrom: UNITS_FROM,
+    source: GOOGLE,
+    checkedOn: UNITS_CHECKED_ON,
+  },
+  {
+    provider: "google",
+    model: "gemini-2.5-flash-image",
+    serviceTier: "flex",
+    unit: "image",
+    rateUsd: "0.0195",
+    effectiveFrom: UNITS_FROM,
+    source: GOOGLE,
+    checkedOn: UNITS_CHECKED_ON,
+  },
 ];
