@@ -266,3 +266,21 @@ export async function revokeApiKey(
     .where(eq(projects.id, revoked.projectId));
   return project ?? null;
 }
+
+/** Whether any project of the organization has a key that still works. */
+export async function hasActiveApiKey(
+  db: Pick<Database, "select">,
+  scope: OrganizationScope,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: apiKeys.id })
+    .from(apiKeys)
+    .where(
+      and(
+        isNull(apiKeys.revokedAt),
+        projectInOrganization(apiKeys.projectId, scope),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}

@@ -409,3 +409,106 @@
   background: var(--card);
   border: 1px solid var(--line);
 }
+
+/*
+ * The landing page's sign-up button: a slow accent halo that draws the
+ * eye without moving the button itself.
+ */
+.cta-glow {
+  position: relative;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: cta-glow 2.4s ease-out infinite;
+}
+
+@keyframes cta-glow {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+
+/*
+ * The onboarding tour: the page dims around the element being explained,
+ * which gets a pulsing accent ring, and the card sits beside it.
+ */
+.tour-root {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.tour-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(15 23 42 / 0.55);
+  animation: tour-fade 200ms ease-out;
+}
+
+.tour-spotlight {
+  position: fixed;
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgb(15 23 42 / 0.55);
+  transition:
+    top 300ms ease,
+    left 300ms ease,
+    width 300ms ease,
+    height 300ms ease;
+}
+
+.tour-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border: 2px solid var(--accent);
+  animation: tour-ring 1.6s ease-out infinite;
+}
+
+@keyframes tour-ring {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+
+.tour-card {
+  position: fixed;
+  pointer-events: auto;
+  box-shadow: var(--shadow-pop);
+  transition:
+    top 300ms ease,
+    left 300ms ease;
+  animation: tour-pop 220ms ease-out;
+}
+
+@keyframes tour-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta-glow,
+  .tour-spotlight::after,
+  .tour-card,
+  .tour-backdrop {
+    animation: none;
+  }
+  .tour-spotlight,
+  .tour-card {
+    transition: none;
+  }
+}

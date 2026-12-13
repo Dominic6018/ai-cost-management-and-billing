@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { DashboardShell } from "../dashboard-shell";
 import { db } from "@/db";
 import { getSpendOverview } from "@/db/spend";
@@ -20,6 +19,9 @@ import { BudgetStatusIcon } from "../budget-status";
 import { KpiCard, type KpiIcon } from "../kpi-card";
 import { BudgetMeter } from "./budget-meter";
 import { UnpricedNotice } from "./unpriced-notice";
+import { GettingStarted } from "./getting-started";
+import { OnboardingTour } from "./onboarding-tour";
+import { hasActiveApiKey } from "@/db/api-keys";
 
 export const metadata: Metadata = {
   title: "Spend overview",
@@ -56,8 +58,14 @@ const utcDay = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
 });
 
-export default async function OverviewPage() {
+export default async function OverviewPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ welcome?: string | string[] }>;
+}) {
   const user = await requireUser("/overview");
+  // Set by the sign-up page, so a brand-new account starts with the tour.
+  const welcome = (await searchParams).welcome !== undefined;
   // One "now" for the sums and the forecast, so they agree.
   const now = new Date();
   const scope = organizationScope(user);
@@ -76,6 +84,8 @@ export default async function OverviewPage() {
     );
   const totalForecast = forecastOf(totals);
   const hasUsage = totals.events > 0;
+  // Only the checklist, shown before any usage, needs to know.
+  const hasKey = !hasUsage && (await hasActiveApiKey(db, scope));
 
   return (
     <DashboardShell user={user} current="/overview">
@@ -83,6 +93,7 @@ export default async function OverviewPage() {
         <div className="flex flex-col gap-1">
           <h1 className="page-title">Spend overview</h1>
         </div>
+        <OnboardingTour welcome={welcome} />
       </header>
 
       <BudgetAlerts projects={overview.projects} />
@@ -91,9 +102,20 @@ export default async function OverviewPage() {
         canManagePrices={can(user, "prices:manage")}
       />
 
+      {!hasUsage && (
+        <GettingStarted
+          firstProjectId={overview.projects[0]?.id ?? null}
+          hasApiKey={hasKey}
+          hasUsage={hasUsage}
+          canManageProjects={can(user, "projects:manage")}
+          canManageKeys={can(user, "api_keys:manage")}
+        />
+      )}
+
       <section
         aria-label="Total spend"
         className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        data-tour="spend-totals"
       >
         {WINDOWS.map(({ key, label }) => (
           <KpiCard key={key} icon={WINDOW_ICONS[key]} label={label}>
@@ -131,20 +153,6 @@ export default async function OverviewPage() {
           )}
         </KpiCard>
       </section>
-
-      {!hasUsage && (
-        <section className="empty-state p-8 text-center text-secondary">
-          <p className="font-medium text-foreground">No usage recorded yet</p>
-          <p className="mt-1 text-sm">
-            Create an API key from a project&apos;s{" "}
-            <Link href="/projects" className="underline">
-              Keys
-            </Link>{" "}
-            page, or with <code>npm run api-key -- create</code>, and send usage
-            to <code>POST /api/usage</code>. Spend appears here as it arrives.
-          </p>
-        </section>
-      )}
 
       {overview.projects.length > 0 && (
         <section aria-labelledby="by-project" className="flex flex-col gap-3">
