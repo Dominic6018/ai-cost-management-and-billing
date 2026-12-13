@@ -6,6 +6,7 @@ import { parseOidcConfig, ssoErrorMessage } from "@/lib/oidc";
 import { safeRedirectPath } from "@/lib/sessions";
 import { LoginForm } from "./login-form";
 import { PRODUCT_NAME } from "@/lib/product";
+import { signUpDelivery } from "@/lib/sign-up";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -49,9 +50,18 @@ export default async function LoginPage({
         <Link href="/forgot-password" className="underline">
           Forgot your password?
         </Link>
-        <p className="text-xs text-secondary">
-          New here? Ask an admin of your organization for an invitation.
-        </p>
+        {signUpDelivery(process.env) ? (
+          <p className="text-secondary">
+            New here?{" "}
+            <Link href="/signup" className="text-foreground underline">
+              Create an account
+            </Link>
+          </p>
+        ) : (
+          <p className="text-xs text-secondary">
+            New here? Ask an admin of your organization for an invitation.
+          </p>
+        )}
       </div>
     </main>
   );

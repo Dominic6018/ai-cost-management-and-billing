@@ -197,6 +197,8 @@ try {
     form.requestSubmit();
   })()`);
   await waitFor(settledOn("/overview"), "sign-in");
+  // Mark the onboarding tour as seen, so it doesn't cover the screenshots.
+  await evaluate(`localStorage.setItem("metervanta:tour", "done")`);
 
   // Paths name projects as {Name}; the pages take generated IDs, so read
   // them from the project selector.

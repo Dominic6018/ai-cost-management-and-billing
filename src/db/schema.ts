@@ -644,6 +644,32 @@ export const passwordResetLinks = pgTable(
 );
 
 /**
+ * Sign-ups waiting for their emailed code. Holds a hash of the code and of
+ * the chosen password, never either one. One per email: asking again
+ * replaces the code. Deleted once used, or after too many wrong codes.
+ */
+export const signUpRequests = pgTable(
+  "sign_up_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    // Stored lowercased, like users.email.
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    organizationName: text("organization_name").notNull(),
+    // Wrong codes entered for the current code.
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamps.createdAt,
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("sign_up_requests_email_idx").on(t.email),
+    index("sign_up_requests_expires_at_idx").on(t.expiresAt),
+    check("sign_up_requests_attempts_valid", sql`${t.attempts} >= 0`),
+  ],
+);
+
+/**
  * Business outcomes, such as a resolved ticket or a completed order, so
  * cost can be divided by what it achieved. Attributed like usage events.
  */

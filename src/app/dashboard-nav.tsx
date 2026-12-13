@@ -128,6 +128,7 @@ export function DashboardNav({
                 <div className="relative">
                   <Link
                     href={section.links[0].href}
+                    data-tour={`nav-${section.label.toLowerCase()}`}
                     aria-current={section.active ? "page" : undefined}
                     className={`block rounded-lg py-2 pr-3 pl-10 transition-colors ${
                       section.active
