@@ -27,6 +27,16 @@ export const RATE_LIMITS = {
     limit: 10,
     windowMs: 60 * 60 * 1000,
   },
+  /** Sign-up codes sent, first or again, per email address. */
+  signUpEmail: { scope: "sign-up:email", limit: 5, windowMs: 60 * 60 * 1000 },
+  /** Sign-up codes sent, first or again, per client IP. */
+  signUpIp: { scope: "sign-up:ip", limit: 10, windowMs: 60 * 60 * 1000 },
+  /** Sign-up codes tried per client IP, across all addresses. */
+  signUpVerifyIp: {
+    scope: "sign-up-verify:ip",
+    limit: 30,
+    windowMs: FIFTEEN_MINUTES,
+  },
   /** Rejected API keys per client IP. */
   apiKeyIp: { scope: "api-key:ip", limit: 30, windowMs: FIFTEEN_MINUTES },
 } as const satisfies Record<string, RateLimitRule>;

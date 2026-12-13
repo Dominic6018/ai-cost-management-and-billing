@@ -7,6 +7,10 @@ import {
   PRODUCT_VERSION,
   REPOSITORY_URL,
 } from "@/lib/product";
+import { signUpDelivery } from "@/lib/sign-up";
+
+// Whether signing up is on depends on the running server's settings.
+export const dynamic = "force-dynamic";
 
 // Each claim here is something the product does today; keep it that way.
 const VALUE = [
@@ -72,6 +76,7 @@ const TRUST = [
 ];
 
 export default function Home() {
+  const canSignUp = signUpDelivery(process.env) !== null;
   return (
     <main className="mx-auto flex min-h-screen max-w-5xl flex-col gap-16 px-4 py-16 sm:px-8">
       <header className="flex flex-col gap-5">
@@ -91,7 +96,19 @@ export default function Home() {
         </p>
         <p className="font-medium">{PRODUCT_SECONDARY_TAGLINE}</p>
         <div className="flex flex-wrap gap-3">
-          <Link href="/login" className="btn btn-primary px-4 py-2">
+          {canSignUp && (
+            <Link
+              href="/signup"
+              className="btn btn-primary cta-glow px-4 py-2"
+              data-testid="sign-up-cta"
+            >
+              Get started free
+            </Link>
+          )}
+          <Link
+            href="/login"
+            className={`btn ${canSignUp ? "btn-secondary" : "btn-primary"} px-4 py-2`}
+          >
             Sign in
           </Link>
           <a href={REPOSITORY_URL} className="btn btn-secondary px-4 py-2">
