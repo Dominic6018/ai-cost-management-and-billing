@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
@@ -49,11 +49,13 @@ const wrong = (code: string) =>
   String((Number(code) + 1) % 1_000_000).padStart(6, "0");
 
 afterAll(async () => {
+  // Only the organizations sign-up made, all named "Team … <run>": accounts
+  // made with createUser are in the default one, which must stay.
   const created = await db
-    .select({ organizationId: users.organizationId })
-    .from(users)
-    .where(inArray(users.email, emails));
-  const organizationIds = created.map((row) => row.organizationId);
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(like(organizations.name, `Team % ${run}`));
+  const organizationIds = created.map((row) => row.id);
   await db.delete(signUpRequests).where(inArray(signUpRequests.email, emails));
   await db.delete(users).where(inArray(users.email, emails));
   if (organizationIds.length > 0) {
