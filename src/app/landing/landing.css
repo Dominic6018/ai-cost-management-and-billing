@@ -1,0 +1,381 @@
+/*
+ * The landing page. Motion is kept cheap on purpose: only transform and
+ * opacity animate, nothing animates a blur, every looping animation
+ * pauses when its section is off screen (.is-paused, set by
+ * LandingMotion), and prefers-reduced-motion turns all of it off.
+ */
+
+.lp {
+  --lp-stage: #07100c;
+  --lp-glow-1: rgb(34 197 94 / 0.55);
+  --lp-glow-2: rgb(20 184 166 / 0.4);
+  --lp-glow-3: rgb(99 102 241 / 0.28);
+  --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  overflow-x: clip;
+}
+
+.lp .theme-dark {
+  color: var(--text);
+}
+
+/* --- Header ------------------------------------------------------------ */
+
+.lp-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  transition:
+    background-color 300ms,
+    border-color 300ms;
+  border-bottom: 1px solid transparent;
+}
+
+.lp-header[data-scrolled="true"] {
+  background: rgb(7 16 12 / 0.72);
+  border-color: rgb(255 255 255 / 0.08);
+  backdrop-filter: saturate(140%) blur(12px);
+}
+
+/* --- Dark stages: hero and closing call to action ----------------------- */
+
+.lp-stage {
+  position: relative;
+  isolation: isolate;
+  background: var(--lp-stage);
+  overflow: hidden;
+}
+
+/* Soft colour fields that drift slowly. Gradients, not filters, so
+   they cost almost nothing to move. */
+.lp-aurora {
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 120%;
+  z-index: -2;
+  pointer-events: none;
+}
+
+.lp-aurora span {
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  will-change: transform;
+  animation: lp-drift 22s ease-in-out infinite alternate;
+}
+
+.lp-aurora span:nth-child(1) {
+  left: -8%;
+  top: 4%;
+  background: radial-gradient(closest-side, var(--lp-glow-1), transparent);
+}
+
+.lp-aurora span:nth-child(2) {
+  right: -14%;
+  top: -12%;
+  background: radial-gradient(closest-side, var(--lp-glow-2), transparent);
+  animation-duration: 28s;
+  animation-delay: -9s;
+}
+
+.lp-aurora span:nth-child(3) {
+  left: 30%;
+  top: 38%;
+  background: radial-gradient(closest-side, var(--lp-glow-3), transparent);
+  animation-duration: 34s;
+  animation-delay: -15s;
+}
+
+@keyframes lp-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6vw, 4vh, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-4vw, 8vh, 0) scale(0.94);
+  }
+}
+
+/* Thin construction lines that fade out toward the edges. */
+.lp-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 88px 88px;
+  mask-image: radial-gradient(
+    ellipse 70% 60% at 50% 30%,
+    #000 30%,
+    transparent 75%
+  );
+}
+
+/* --- Headline ----------------------------------------------------------- */
+
+.lp-display {
+  font-size: var(--lp-size, clamp(2.6rem, 6.4vw, 5.6rem));
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 650;
+}
+
+.lp-word {
+  display: inline-block;
+  animation: lp-rise 900ms var(--lp-ease) both;
+  animation-delay: calc(120ms + var(--i, 0) * 70ms);
+}
+
+@keyframes lp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.45em);
+  }
+}
+
+.lp-fade-in {
+  animation: lp-fade 900ms var(--lp-ease) both;
+  animation-delay: var(--d, 500ms);
+}
+
+@keyframes lp-fade {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.lp-gradient-text {
+  background: linear-gradient(100deg, #4ade80 10%, #2dd4bf 55%, #a7f3d0 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* The call to action: a slow halo, the shared .cta-glow. */
+
+/* --- The product, floating --------------------------------------------- */
+
+.lp-tilt {
+  perspective: 1800px;
+}
+
+.lp-tilt-inner {
+  transform: rotateX(calc(9deg + var(--ry, 0deg))) rotateY(var(--rx, 0deg));
+  transform-style: preserve-3d;
+  transition: transform 500ms var(--lp-ease);
+}
+
+.lp-float {
+  animation: lp-float 7s ease-in-out infinite;
+}
+
+@keyframes lp-float {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.lp-window {
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.4),
+    0 40px 120px -20px rgb(34 197 94 / 0.25),
+    0 30px 60px -30px rgb(0 0 0 / 0.8);
+}
+
+/* Bars grow in once, staggered. */
+.lp-bar {
+  transform-origin: bottom;
+  animation: lp-grow 900ms var(--lp-ease) both;
+  animation-delay: calc(600ms + var(--i, 0) * 28ms);
+}
+
+@keyframes lp-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* A new row in the live feed. */
+.lp-row-in {
+  animation: lp-row 600ms var(--lp-ease) both;
+}
+
+@keyframes lp-row {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+
+.lp-pulse-dot {
+  animation: lp-pulse 1.8s ease-out infinite;
+}
+
+@keyframes lp-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(74 222 128 / 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgb(74 222 128 / 0);
+  }
+}
+
+/* --- Audience band ------------------------------------------------------ */
+
+.lp-marquee {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 10%,
+    #000 90%,
+    transparent
+  );
+}
+
+.lp-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: lp-marquee 40s linear infinite;
+}
+
+.lp-marquee:hover .lp-marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes lp-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* --- Flow diagram ------------------------------------------------------- */
+
+.lp-flow-path {
+  stroke-dasharray: 6 10;
+  animation: lp-dash 1.6s linear infinite;
+}
+
+.lp-flow-path[data-dir="out"] {
+  animation-duration: 2s;
+}
+
+@keyframes lp-dash {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+.lp-needle {
+  transform-origin: 0 0;
+  transform-box: view-box;
+  animation: lp-needle 6s ease-in-out infinite;
+}
+
+@keyframes lp-needle {
+  0%,
+  100% {
+    transform: rotate(-58deg);
+  }
+  45% {
+    transform: rotate(22deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+}
+
+/* --- Cards with a glow that follows the pointer ------------------------- */
+
+.lp-glow-card {
+  position: relative;
+  isolation: isolate;
+  transition:
+    transform 300ms var(--lp-ease),
+    border-color 300ms;
+}
+
+.lp-glow-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 300ms;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 14%, transparent),
+    transparent 60%
+  );
+}
+
+.lp-glow-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.lp-glow-card:hover::before {
+  opacity: 1;
+}
+
+/* --- Reveal on scroll ---------------------------------------------------
+   Content is visible by default; only once LandingMotion runs are
+   below-the-fold blocks hidden until they scroll into view. */
+
+.lp-js [data-reveal="pending"] {
+  opacity: 0;
+  transform: translateY(28px);
+}
+
+.lp-js [data-reveal="in"] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 800ms var(--lp-ease),
+    transform 800ms var(--lp-ease);
+  transition-delay: calc(var(--i, 0) * 80ms);
+}
+
+/* The "how it works" line draws across as it comes into view. */
+.lp-steps-line {
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 1400ms var(--lp-ease) 200ms;
+}
+
+[data-reveal="in"] .lp-steps-line,
+.lp:not(.lp-js) .lp-steps-line {
+  transform: scaleX(1);
+}
+
+/* --- Pausing and reduced motion ----------------------------------------- */
+
+.is-paused,
+.is-paused * {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp *,
+  .lp *::before,
+  .lp *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .lp-js [data-reveal="pending"] {
+    opacity: 1;
+    transform: none;
+  }
+  .lp-steps-line {
+    transform: scaleX(1);
+  }
+  .lp-tilt-inner {
+    transform: rotateX(6deg);
+  }
+}

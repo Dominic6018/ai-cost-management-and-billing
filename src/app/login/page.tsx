@@ -1,3 +1,4 @@
+import { AuthShell } from "../auth-shell";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,7 +6,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { parseOidcConfig, ssoErrorMessage } from "@/lib/oidc";
 import { safeRedirectPath } from "@/lib/sessions";
 import { LoginForm } from "./login-form";
-import { PRODUCT_NAME } from "@/lib/product";
 import { signUpDelivery } from "@/lib/sign-up";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -27,10 +27,9 @@ export default async function LoginPage({
   const error = ssoErrorMessage(params.error);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4 py-12">
+    <AuthShell>
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-secondary">{PRODUCT_NAME}</p>
-        <h1 className="page-title">Sign in</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Sign in</h1>
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -63,6 +62,6 @@ export default async function LoginPage({
           </p>
         )}
       </div>
-    </main>
+    </AuthShell>
   );
 }

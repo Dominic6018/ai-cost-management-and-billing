@@ -134,3 +134,28 @@ reports graphics against 3:1 for information: the grey cost bars
 (2.6:1, light), the amber meter (2.2:1, light) and input borders sit
 below it. Each always appears with text giving the same figure or state,
 and the brief fixes those colours.
+
+## Landing and account pages
+
+The home page and the account pages (sign in, sign up, passwords,
+invitations) are the marketing face: dark "stages" with a slow green
+aurora and faint grid lines, a two-tone display headline, and the
+product shown live. Their styles are in
+[`src/app/landing/landing.css`](../../src/app/landing/landing.css); the
+account pages share [`src/app/auth-shell.tsx`](../../src/app/auth-shell.tsx).
+A `theme-dark` element uses the dark tokens on any page, so the same
+components work on a dark stage.
+
+Motion has a budget, so the page stays light on slower machines:
+
+- Only `transform` and `opacity` animate. Nothing animates a blur, and
+  the aurora is plain radial gradients, not filters.
+- Every looping animation sits in a `data-motion` section and pauses
+  while it's off screen; the live feed stops when it isn't visible or
+  the tab is hidden.
+- No WebGL, video, images or animation libraries. Graphics are inline
+  SVG and CSS.
+- `prefers-reduced-motion` turns all of it off, and the page is complete
+  without JavaScript: content is only hidden for a scroll reveal once
+  the script runs.
+- Product figures on the landing page are illustrative and labelled so.

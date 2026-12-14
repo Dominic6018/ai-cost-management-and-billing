@@ -1,9 +1,9 @@
+import { AuthShell } from "../auth-shell";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { MIN_PASSWORD_LENGTH } from "@/lib/passwords";
-import { PRODUCT_NAME } from "@/lib/product";
 import { signUpDelivery } from "@/lib/sign-up";
 import { signUpAction } from "./actions";
 import { SignUpForm } from "./sign-up-form";
@@ -17,10 +17,11 @@ export default async function SignUpPage() {
   const enabled = signUpDelivery(process.env) !== null;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4 py-12">
+    <AuthShell>
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-secondary">{PRODUCT_NAME}</p>
-        <h1 className="page-title">Create your account</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Create your account
+        </h1>
         {enabled && (
           <p className="text-sm text-secondary">
             Free and self-serve: you get your own workspace, with you as its
@@ -43,6 +44,6 @@ export default async function SignUpPage() {
           Sign in
         </Link>
       </p>
-    </main>
+    </AuthShell>
   );
 }
