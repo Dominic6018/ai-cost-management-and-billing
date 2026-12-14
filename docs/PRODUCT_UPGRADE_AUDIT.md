@@ -1,8 +1,36 @@
 # Product upgrade audit
 
-Two audits, newest first. Each claim names the files and the evidence.
+Two audits, newest first, and where the newer one stands after its fixes. Each claim names the files and the evidence.
 
-## Cost control audit, 15 December 2026
+## Cost control readiness, 15 December 2026
+
+Where the twelve capabilities of the [cost control audit](#cost-control-audit-15-december-2026) below stand after Phase F (F1 to F7 of the [plan](PRODUCT_UPGRADE_PLAN.md#phase-f-cost-control)), on `main` after #265. "Before" is the audit's status.
+
+| #   | Capability                    | Before    | Now                         | What changed, and what's left                                                                                                                                                                                                                                                                           |
+| --- | ----------------------------- | --------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0  | Per-customer cost attribution | Complete  | Complete                    | Unchanged.                                                                                                                                                                                                                                                                                              |
+| P0  | Atomic budget reservation     | Defective | Complete                    | #259: a hold settled by unpriced usage keeps counting (`awaiting_price`) until repricing; a lapsed hold can still be ended; late settlement counts once. `/ingestion` lists holds that lapsed, wait for a price, overran or ended late. Holds only cover steps that reserve, within the estimate given. |
+| P0  | Agent run hard cap            | Partial   | Complete                    | #260: step and duration limits per run; a refused run is stopped for good under the project lock until an admin resumes it; a run is stopped for money only once its recorded spend reaches the run budget.                                                                                             |
+| P0  | Accurate usage ledger         | Complete  | Complete                    | Unchanged.                                                                                                                                                                                                                                                                                              |
+| P0  | Provider reconciliation       | Partial   | Complete, not verified live | #262: each run stored, one per provider and period; days the provider is still reporting are pending, not different; `/reconciliation` for default-organization admins. Not scheduled. Parsers are tested against documented and saved responses, not live provider accounts.                           |
+| P1  | Stripe usage billing          | Partial   | Partial                     | #263: usage recorded after a month was charged is billed once as a true-up, daily for last month. Left: refunds made in Stripe don't reach the ledger, and a true-up goes on the next invoice rather than amending one already drafted.                                                                 |
+| P1  | Gross margin dashboard        | Partial   | Complete                    | #264: collected (on paid live-mode invoices) apart from billed, outstanding, and customers whose AI API cost passes their revenue flagged. A refunded invoice still reads as collected, as above.                                                                                                       |
+| P1  | Automatic circuit breaker     | Missing   | Complete                    | #261: per run, customer or project, on window spend, window requests and cost per step; open, half-open with one probe, closed; monitor or enforce; stored and audited, decided under the project lock; reset from `/projects`; a notification when one opens. Acts only on reservations.               |
+| P1  | Multi-provider pricing        | Complete  | Complete                    | Unchanged.                                                                                                                                                                                                                                                                                              |
+| P2  | Cost forecasting              | Partial   | Complete                    | #265: a month-end forecast per customer, and the day a project budget or a customer's usage limit runs out at the 7-day pace, naming the budget. Deliberately simple: no seasonality.                                                                                                                   |
+| P2  | Model routing                 | Missing   | Blocked: needs a decision   | F8 isn't built. MeterVanta never sees prompts, so it could only advise (an opt-in endpoint returning a model and its reasons); a routing proxy would see prompts. Which, if either, is the owner's call.                                                                                                |
+| P2  | Cost per business outcome     | Complete  | Complete                    | Unchanged.                                                                                                                                                                                                                                                                                              |
+
+### Verification
+
+- **Every slice was tested on real PostgreSQL 17**, locally and in CI, including the concurrency cases: 100 concurrent $2 holds against $10 grant 5; 20 concurrent steps of a run with a 5-step limit grant 5 and store one stop; 30 concurrent requests trip a breaker once; 8 concurrent saves of one reconciliation keep one run; 4 concurrent charges of a month with late usage post one true-up.
+- **After the last slice, locally:** format, lint and typecheck pass; 1,172 unit tests in 75 files and 401 integration tests in 52 files pass.
+- **CI** passed on every pull request before it was merged (#258 to #265). Three needed a fix first, each described on its pull request: #260 stopped a run whose budget was used only by holds; #261's smoke posted two forms at once; #262's smoke expected today's gaps to be flagged rather than pending.
+- **Not verified:** reconciliation against live Anthropic, OpenAI or Google accounts; Stripe in live mode (payments were tested with signed webhook fixtures, and the deployment uses sandbox keys); the deployed app itself.
+
+### Before relying on the deployed app
+
+Merging to `main` deploys it on Vercel, but migrations aren't part of the build ([DEPLOYMENT.md](DEPLOYMENT.md#option-b-vercel-and-hosted-postgres)). Phase F added migrations `0048` to `0052`; until they're applied to the hosted database, pages that read the new columns and tables, such as `/projects`, fail there.
 
 Twelve capabilities a company paying for AI APIs at scale needs, checked against `main` at `812b529`. Status words:
 
