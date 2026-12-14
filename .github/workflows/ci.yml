@@ -589,7 +589,8 @@ jobs:
           # A second run of the same period replaces the first
           npm run --silent reconcile -- --provider anthropic --from "$TODAY" --report-file cost-report.json > /dev/null
           test "$(psql "$DATABASE_URL" -Atc "select count(*) from reconciliation_runs where provider = 'anthropic' and period_from = '$TODAY'")" = 1
-          npm run --silent reconcile -- --provider anthropic --from "$TODAY" --report-file cost-report.json --dry-run | grep -qxF 'Not saved (--dry-run).'
+          npm run --silent reconcile -- --provider anthropic --from "$TODAY" --report-file cost-report.json --dry-run > dry-run.log
+          grep -qxF 'Not saved (--dry-run).' dry-run.log
           grep -qxF 'Web search: billed $0.030000, recorded $0.030000, diff $0.000000' reconcile.log
           grep -qF 'Billed but not tracked (code_execution): $0.100000' reconcile.log
           # Without a report file it needs an Admin API key, and says so
