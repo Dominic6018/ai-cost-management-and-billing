@@ -5,10 +5,17 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { audited, userActor } from "@/db/audit";
 import { createProject, getProject, updateProject } from "@/db/projects";
+import { resetBreaker, saveBreakerSettings } from "@/db/circuit-breakers";
 import { resumeRun } from "@/db/run-stops";
 import { organizationScope } from "@/db/scope";
 import { projectCreatedEntry, projectUpdatedEntry } from "@/lib/audit";
 import { requirePermission } from "@/lib/auth";
+import {
+  BREAKER_FIELDS,
+  breakerFormValues,
+  parseBreakerForm,
+  type BreakerFormState,
+} from "@/lib/breaker-form";
 import type { ProjectFormState } from "@/lib/projects";
 import { submitProjectForm } from "./submit";
 
@@ -79,4 +86,54 @@ export async function resumeRunAction(formData: FormData): Promise<void> {
     await resumeRun(db, userActor(user), organizationScope(user), stopId);
   }
   revalidatePath("/projects");
+}
+
+/** Saves a project's circuit breaker settings, from its edit page. */
+export async function saveBreakerAction(
+  projectId: string,
+  _previous: BreakerFormState | undefined,
+  formData: FormData,
+): Promise<BreakerFormState> {
+  const user = await requirePermission("projects:manage");
+  const parsed = parseBreakerForm(formData);
+  if (!parsed.ok) return parsed.state;
+  const saved = await saveBreakerSettings(
+    db,
+    userActor(user),
+    organizationScope(user),
+    projectId,
+    parsed.values,
+  );
+  if (!saved.ok) {
+    return {
+      values: breakerFormValuesFrom(formData),
+      fieldErrors: {},
+      formError: "This project no longer exists",
+    };
+  }
+  revalidatePath("/projects");
+  return {
+    values: breakerFormValues(saved.project),
+    fieldErrors: {},
+    saved: true,
+  };
+}
+
+/** Closes an open circuit breaker by hand, from /projects. */
+export async function resetBreakerAction(formData: FormData): Promise<void> {
+  const user = await requirePermission("projects:manage");
+  const breakerId = formData.get("breakerId");
+  if (typeof breakerId === "string" && UUID.test(breakerId)) {
+    await resetBreaker(db, userActor(user), organizationScope(user), breakerId);
+  }
+  revalidatePath("/projects");
+}
+
+function breakerFormValuesFrom(formData: FormData): BreakerFormState["values"] {
+  return Object.fromEntries(
+    BREAKER_FIELDS.map((name) => {
+      const value = formData.get(name);
+      return [name, typeof value === "string" ? value : ""];
+    }),
+  ) as BreakerFormState["values"];
 }

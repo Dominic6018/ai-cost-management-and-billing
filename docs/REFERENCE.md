@@ -599,7 +599,7 @@ Every field is optional. `estimatedCostUsd` is what the next step might cost, as
 - **The customer's plan:** with a `customerId`, `customer` checks the monthly usage limit of their [billing plan](BILLING.md#usage-limits) against their spend and holds this UTC month in every project of the organization, with `plan` naming it. A customer with no plan, or a plan without a limit, is never denied by it. `customer` is `null` without a `customerId`.
 - **The rule:** a cap denies when nothing is left (spend at or over it, matching the dashboard's "over" at exactly 100%), or when the estimate is more than what's left. An estimate may use up exactly what's left. Comparisons are exact, in micro-dollars, and `remainingUsd` is negative when over.
 - **Run limits:** a project can also cap a run's **steps** (reservations, retries included) and its **seconds** (from its first reservation). `run` reports `steps`, `maxSteps`, `startedAt`, `maxSeconds` and `stopped`. When a [reservation](#reserving-budget) is refused because a run used up its steps, its time or its whole run budget, the run is **stopped**: the stop is saved with its reason and evidence, written to the audit log, and from then on every check and reservation for that run is refused with `run_stopped`, by every instance and after restarts, until an admin resumes it on `/projects`. Resuming restarts the step count and the clock; the run's spend still counts against its run budget. Usage the run already recorded is kept. A run refused only because one estimate is too large for what's left isn't stopped, since a smaller step could fit. The check itself never stops a run.
-- **Denials are answers, not errors:** `reasons` lists `monthly_budget`, `run_budget`, `customer_limit`, `run_steps`, `run_duration` and/or `run_stopped`. Errors are `400` for an invalid body, `401`/`429` for keys as for usage, `403` for a read key, and `404` if the key's project was deleted. Responses are never cached.
+- **Denials are answers, not errors:** `reasons` lists `monthly_budget`, `run_budget`, `customer_limit`, `run_steps`, `run_duration` and/or `run_stopped`, and on reservations `circuit_open` or `circuit_probing` from the [circuit breaker](#circuit-breaker). Errors are `400` for an invalid body, `401`/`429` for keys as for usage, `403` for a read key, and `404` if the key's project was deleted. Responses are never cached.
 - **A check reserves nothing.** It sees recorded usage and unexpired [reservations](#reserving-budget) (reported as `heldUsd`), so steps checked at the same moment can each be allowed. To stop that, reserve instead.
 - **Failing open or closed is your choice.** If the tracker can't be reached, decide in your app whether to proceed.
 - **From the clients:** `tracker.checkBudget({ estimatedCostUsd, runId, customerId })` in [TypeScript](../clients/typescript/README.md#budget-check) and `tracker.check_budget(estimated_cost_usd, run_id=..., customer_id=...)` in [Python](../clients/python/README.md#budget-check). A scoped tracker's run and customer IDs are used by default.
@@ -623,6 +623,24 @@ The answer is the budget check's, plus `reservation` (`reservationId`, `amountUs
 - **Problems are listed.** `/ingestion` shows, per project over the last 30 days, holds that lapsed without being settled or released, holds awaiting a price, usage that cost more than its hold (and by how much), and holds ended after they expired.
 - **Safe to retry.** `reservationId` is yours, unique per project: repeating a reservation returns the same hold with `"replayed": true`, and reusing it for a different amount or run is a 409 `reservation_conflict`. A usage retry leaves the hold settled.
 - **What it doesn't do:** it only covers calls that reserve first; it can't stop a provider call made without asking. A step that costs more than its estimate overspends by the difference; that's recorded and shown, not prevented. Between the usage being stored and the hold being settled, both briefly count, which errs on the side of denying.
+
+### Circuit breaker
+
+A budget caps a month; a circuit breaker caps a rate. It stops spending that suddenly runs away (an agent in a loop, a customer hammering an endpoint) long before the budgets are gone. Set it on a project's edit page:
+
+- **Mode:** `off` (the default), `monitor` (records trips and notifies, refuses nothing: start here to see what it would do), or `enforce`.
+- **Limits**, each optional, within a rolling **window** (default 300 seconds): **spend in the window** (recorded usage since the window began, plus every hold that still counts), **reservations in the window**, and **largest step** (the most one reservation may hold). At least one is needed to turn it on.
+- **Cooldown** (default 600 seconds): how long it stays open.
+
+How it decides, on every [reservation](#reserving-budget):
+
+- **Per scope.** A reservation is judged in the narrowest scope it names: its `runId`, else its `customerId`, else the whole project. One runaway run or customer trips only its own breaker; the others carry on.
+- **Closed → open.** A step that would pass a limit trips it. In enforce mode that step and every later one in the scope are refused with `circuit_open` until the cooldown ends. The answer's `circuit` names the scope, mode, state, what tripped and `retryAt`.
+- **Open → half-open → closed.** After the cooldown, one step at a time is let through as a probe, held to the same limits, so a probe can't spend more than they allow; others get `circuit_probing`. Once a probe has finished (settled or released) and the next step is within the limits, it closes. A step over a limit opens it again for another cooldown.
+- **Consistent.** The state is in the database (`circuit_breakers`) and decided under the project's lock, like reservations, so every instance agrees and a restart doesn't close it.
+- **On record.** Openings and automatic closes are in the audit log (actor "circuit breaker") with the activity and limits that did it. `/projects` lists tripped breakers with their evidence, and admins can **Reset** one, for a false positive or once the cause is fixed (audited).
+- **Notified.** `npm run budget-alerts` (and the Vercel cron) sends each opening once to the [notification](#budget-notifications) destinations. Enforcement doesn't wait for it.
+- **Its limits:** it only sees steps that reserve first; a call made without a reservation isn't stopped. It doesn't cancel a call already running. Provider errors and failing tools aren't counted unless they show up as spend or reservations.
 
 ## Budget notifications
 
@@ -667,6 +685,7 @@ Run it on a schedule, for example every 15 minutes from cron or a Kubernetes Cro
 The same command sends the overview's two **early warnings** to the same destinations, signed and retried the same way:
 
 - **Forecast over budget** (`spend.forecast_over_budget`): a project that isn't over its monthly budget yet, but whose [month-end forecast](#dashboard) reaches it. Sent once per project, month and destination, and not for a project with fewer than 7 full days of usage history, whose forecast isn't reliable yet. The body has `period` (the month), `spentUsd`, `projectedUsd`, `budgetUsd` and `lastDay`.
+- **Circuit breaker opened** (`circuit.opened`): a project's [circuit breaker](#circuit-breaker) tripped for a run, customer or the whole project. Sent once per opening. The body has `project`, `scope`, `scopeKey`, `mode`, `reasons`, `evidence`, `openedAt` and `retryAt`.
 - **Spending spike** (`spend.spike`): today's spend is at least $1 and 3× the average daily spend of the last 7 full UTC days. Sent once per project, **UTC day** and destination, so a project spiking again tomorrow notifies again. The body has `period` (the day), `todayUsd`, `dailyAverageUsd` and `multiple` (`null` after a week without spend).
 
 Both bodies also carry `type` (the event name, as in the `x-cost-tracker-event` header), `project` and `sentAt`. They're recorded in `spend_signal_notifications`. A spike is noticed when the command next runs, so run it often enough for that to matter.

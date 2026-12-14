@@ -13,6 +13,7 @@ import {
   runSpendSignalAlerts,
   type SignalResult,
 } from "../budget-notifications";
+import { runCircuitAlerts } from "../circuit-alerts";
 import { runCustomerLimitAlerts } from "../customer-limit-alerts";
 
 /** One line describing a forecast or spike notification. */
@@ -80,6 +81,7 @@ async function main() {
     const results = await runBudgetAlerts(db, options);
     const signals = await runSpendSignalAlerts(db, options);
     const limits = await runCustomerLimitAlerts(db, options);
+    const circuits = await runCircuitAlerts(db, options);
     for (const { alert, channel, outcome, error } of results) {
       const used = alert.usedPercent ?? "over a zero budget";
       console.log(
@@ -97,7 +99,17 @@ async function main() {
         `${outcome.padEnd(12)} ${channel.padEnd(7)} customer ${alert.customer.externalId}: ${alert.thresholdPercent}% of the ${alert.plan.slug} plan's usage limit, ${alert.usedPercent} of $${alert.limitUsd}${error ? ` (${error})` : ""}`,
       );
     }
-    const all = [...results, ...signals, ...limits];
+    for (const { alert, channel, outcome, error } of circuits) {
+      const { breaker, project } = alert;
+      const scope =
+        breaker.scope === "project"
+          ? "whole project"
+          : `${breaker.scope} ${breaker.scopeKey}`;
+      console.log(
+        `${outcome.padEnd(12)} ${channel.padEnd(7)} ${project.slug}: circuit breaker opened for ${scope} (${breaker.reasons.join(", ")})${error ? ` (${error})` : ""}`,
+      );
+    }
+    const all = [...results, ...signals, ...limits, ...circuits];
     const failed = all.filter((r) => r.outcome === "failed").length;
     console.log(
       all.length === 0

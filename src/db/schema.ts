@@ -16,6 +16,11 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type {
+  BreakerMode,
+  BreakerScope,
+  BreakerState,
+} from "@/lib/circuit-breaker";
 
 export const providerEnum = pgEnum("provider", [
   "openai",
@@ -74,6 +79,28 @@ export const projects = pgTable(
     // may keep reserving, from its first reservation; null means none.
     runMaxSteps: integer("run_max_steps"),
     runMaxSeconds: integer("run_max_seconds"),
+    // The spend circuit breaker (see src/lib/circuit-breaker.ts): off,
+    // monitor (records trips, refuses nothing) or enforce; and its limits
+    // per run, customer or project within a rolling window.
+    breakerMode: text("breaker_mode")
+      .$type<BreakerMode>()
+      .notNull()
+      .default("off"),
+    breakerWindowSeconds: integer("breaker_window_seconds")
+      .notNull()
+      .default(300),
+    breakerMaxWindowSpendUsd: numeric("breaker_max_window_spend_usd", {
+      precision: 12,
+      scale: 2,
+    }),
+    breakerMaxWindowRequests: integer("breaker_max_window_requests"),
+    breakerMaxStepUsd: numeric("breaker_max_step_usd", {
+      precision: 12,
+      scale: 2,
+    }),
+    breakerCooldownSeconds: integer("breaker_cooldown_seconds")
+      .notNull()
+      .default(600),
     ...timestamps,
   },
   (t) => [
@@ -87,6 +114,10 @@ export const projects = pgTable(
     check(
       "projects_run_budget_non_negative",
       sql`${t.runBudgetUsd} IS NULL OR ${t.runBudgetUsd} >= 0`,
+    ),
+    check(
+      "projects_breaker_valid",
+      sql`${t.breakerMode} in ('off', 'monitor', 'enforce') AND ${t.breakerWindowSeconds} > 0 AND ${t.breakerCooldownSeconds} > 0 AND (${t.breakerMaxWindowSpendUsd} IS NULL OR ${t.breakerMaxWindowSpendUsd} >= 0) AND (${t.breakerMaxWindowRequests} IS NULL OR ${t.breakerMaxWindowRequests} > 0) AND (${t.breakerMaxStepUsd} IS NULL OR ${t.breakerMaxStepUsd} >= 0)`,
     ),
     check(
       "projects_run_limits_positive",
@@ -789,6 +820,9 @@ export const AUDIT_ACTIONS = [
   "account.password_reset_link_created",
   "run.stopped",
   "run.resumed",
+  "circuit.opened",
+  "circuit.closed",
+  "circuit.reset",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -826,7 +860,7 @@ export const auditLog = pgTable(
     ),
     check(
       "audit_log_action_valid",
-      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed')`,
+      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset')`,
     ),
   ],
 );
@@ -937,6 +971,10 @@ export const budgetReservations = pgTable(
     index("budget_reservations_usage_event_idx")
       .on(t.usageEventId)
       .where(sql`${t.usageEventId} is not null`),
+    // Serves a customer's requests in the breaker's window.
+    index("budget_reservations_project_customer_idx")
+      .on(t.projectId, t.customerId, t.createdAt)
+      .where(sql`${t.customerId} is not null`),
     // Serves a run's step count and start, for its limits.
     index("budget_reservations_project_run_idx")
       .on(t.projectId, t.runId, t.createdAt)
@@ -1007,6 +1045,57 @@ export const runStops = pgTable(
 );
 
 export type RunStop = typeof runStops.$inferSelect;
+
+/**
+ * A spend circuit breaker for one scope of a project: the project as a
+ * whole (key ""), one customer, or one run. A row exists once the scope
+ * has first tripped; it keeps its state across restarts, and every
+ * instance reads it under the project's lock.
+ */
+export const circuitBreakers = pgTable(
+  "circuit_breakers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    scope: text("scope").$type<BreakerScope>().notNull(),
+    scopeKey: text("scope_key").notNull(),
+    state: text("state").$type<BreakerState>().notNull(),
+    // The mode it last tripped in: monitor trips refuse nothing.
+    mode: text("mode").$type<BreakerMode>().notNull(),
+    // Why it last tripped, and the activity and limits that did it.
+    reasons: jsonb("reasons").$type<string[]>().notNull(),
+    evidence: jsonb("evidence").$type<Record<string, unknown>>().notNull(),
+    openedAt: timestamp("opened_at", { withTimezone: true }).notNull(),
+    retryAt: timestamp("retry_at", { withTimezone: true }),
+    halfOpenAt: timestamp("half_open_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    trips: integer("trips").notNull().default(1),
+    // When admins were told of the last opening; null until then.
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("circuit_breakers_scope_idx").on(
+      t.projectId,
+      t.scope,
+      t.scopeKey,
+    ),
+    // Serves the notifications to send and the dashboard's open breakers.
+    index("circuit_breakers_open_idx")
+      .on(t.projectId)
+      .where(sql`${t.state} <> 'closed'`),
+    check(
+      "circuit_breakers_valid",
+      sql`${t.scope} in ('project', 'customer', 'run') AND ${t.state} in ('closed', 'open', 'half_open') AND ${t.mode} in ('monitor', 'enforce') AND (${t.scope} = 'project') = (${t.scopeKey} = '') AND ${t.trips} > 0`,
+    ),
+  ],
+);
+
+export type CircuitBreaker = typeof circuitBreakers.$inferSelect;
 
 export const ALERT_CHANNELS = ["webhook", "slack", "email"] as const;
 export type AlertChannel = (typeof ALERT_CHANNELS)[number];
