@@ -230,11 +230,17 @@ export async function recordUsage(
   // Recorded usage replaces the hold it was reserved under. Settled after
   // the insert, so a crash in between leaves the hold until it expires:
   // briefly counted twice, never not at all. A retry settles it too.
+  // Usage without a price has an unknown cost, so its hold keeps counting
+  // (awaiting price) instead of freeing the budget.
   if (result.ok && usage.reservationId !== undefined) {
     await endReservation(db, {
       projectId: usage.projectId,
       reservationId: usage.reservationId,
-      status: "settled",
+      status:
+        result.event.pricingStatus === "unpriced"
+          ? "awaiting_price"
+          : "settled",
+      usageEventId: result.event.id,
     });
   }
   return result;

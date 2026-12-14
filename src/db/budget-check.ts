@@ -15,6 +15,14 @@ import {
 type Database = Pick<PgDatabase<PgQueryResultHKT>, "select">;
 
 /**
+ * Holds that count like spend at `now`: unexpired ones, and ones settled
+ * by usage that has no price yet, whose real cost is unknown.
+ */
+export function holdCounts(now: Date) {
+  return sql`((${budgetReservations.status} = 'held' and ${budgetReservations.expiresAt} > ${now.toISOString()}::timestamptz) or ${budgetReservations.status} = 'awaiting_price')`;
+}
+
+/**
  * A project's caps, this UTC month's spend (counted like the dashboard,
  * from the start of the month) and, given a run ID, that run's total
  * spend across all time. One query; both sums use the
@@ -36,9 +44,9 @@ export async function getBudgetCheckInputs(
   const sum = (where: ReturnType<typeof sql>) =>
     sql<string>`(select coalesce(sum(${usageEvents.costUsd}), 0)::numeric(14, 6)::text from ${usageEvents} where ${usageEvents.projectId} = ${projectId}::uuid and ${where})`;
 
-  // Unexpired holds from POST /api/budget/reserve count like spend.
+  // Holds from POST /api/budget/reserve count like spend (see holdCounts).
   const held = (where: ReturnType<typeof sql>) =>
-    sql<string>`(select coalesce(sum(${budgetReservations.amountUsd}), 0)::numeric(14, 6)::text from ${budgetReservations} where ${budgetReservations.projectId} = ${projectId}::uuid and ${budgetReservations.status} = 'held' and ${budgetReservations.expiresAt} > ${now.toISOString()}::timestamptz and ${where})`;
+    sql<string>`(select coalesce(sum(${budgetReservations.amountUsd}), 0)::numeric(14, 6)::text from ${budgetReservations} where ${budgetReservations.projectId} = ${projectId}::uuid and ${holdCounts(now)} and ${where})`;
 
   const [row] = await db
     .select({
@@ -128,8 +136,7 @@ export async function getCustomerInputs(
       and(
         sameOrganization,
         eq(budgetReservations.customerId, customerId),
-        eq(budgetReservations.status, "held"),
-        sql`${budgetReservations.expiresAt} > ${now.toISOString()}::timestamptz`,
+        holdCounts(now),
       ),
     );
   return {

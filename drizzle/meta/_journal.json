@@ -337,6 +337,13 @@
       "when": 1797186654989,
       "tag": "0047_sign_up_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797262331721,
+      "tag": "0048_reservation_lifecycle",
+      "breakpoints": true
     }
   ]
 }

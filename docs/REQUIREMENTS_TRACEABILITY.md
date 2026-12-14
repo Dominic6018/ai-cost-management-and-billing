@@ -47,7 +47,7 @@ From [the cost control audit](PRODUCT_UPGRADE_AUDIT.md#cost-control-audit-15-dec
 
 | Slice | Requirement                                                           | Status at audit | Proof required                                                                                            | Status  |
 | ----- | --------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------- | ------- |
-| F1    | Reservations stay correct with unpriced, late and over-estimate usage | Defective       | Integration tests on real PostgreSQL: 100 concurrent holds, unpriced settlement, late settlement, overrun | Planned |
+| F1    | Reservations stay correct with unpriced, late and over-estimate usage | Defective       | Integration tests on real PostgreSQL: 100 concurrent holds, unpriced settlement, late settlement, overrun | Done    |
 | F2    | Run limits on steps and duration, persisted stops                     | Partial         | Integration test: a failing-tool loop is stopped, survives a restart, other runs unaffected               | Planned |
 | F3    | Spend circuit breaker                                                 | Missing         | Integration tests: trip, isolation, concurrent transitions, half-open probe, reset                        | Planned |
 | F4    | Stored reconciliation                                                 | Partial         | Integration test: $100 against $107, repeat runs, pending days                                            | Planned |

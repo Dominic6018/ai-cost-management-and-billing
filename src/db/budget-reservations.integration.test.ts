@@ -7,9 +7,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseEnv } from "@/lib/env";
 import type { ReserveRequest } from "@/lib/budget-reservations";
 import type { UsageInput } from "@/lib/usage";
+import { COMMAND_LINE } from "./audit";
 import { getBudgetCheckInputs } from "./budget-check";
 import { endReservation, reserveBudget } from "./budget-reservations";
-import { budgetReservations, modelPricing, projects } from "./schema";
+import { getReservationHealth } from "./reservation-health";
+import {
+  budgetReservations,
+  DEFAULT_ORGANIZATION_ID,
+  modelPricing,
+  projects,
+} from "./schema";
+import { repriceUnpriced } from "./unpriced";
 import { recordUsage } from "./usage";
 
 // Runs against the database in DATABASE_URL after `npm run db:migrate`.
@@ -182,14 +190,19 @@ describe("reserveBudget", () => {
       (await getBudgetCheckInputs(db, projectId, undefined, later))
         ?.monthHeldUsd,
     ).toBe("0.000000");
-    // An expired hold can't be released or settled any more.
+    // An expired hold can still be ended, so it isn't left unresolved,
+    // and ending it changes no budget.
     const ended = await endReservation(db, {
       projectId,
       reservationId: "short",
       status: "released",
       now: later,
     });
-    expect(ended?.status).toBe("held");
+    expect(ended?.status).toBe("released");
+    expect(
+      (await getBudgetCheckInputs(db, projectId, undefined, later))
+        ?.monthHeldUsd,
+    ).toBe("0.000000");
   });
 
   it("is settled by the usage recorded under it, once", async () => {
@@ -226,5 +239,194 @@ describe("reserveBudget", () => {
         status: "released",
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("reservation lifecycle", () => {
+  // Each test gets its own project, so spend from one can't affect another.
+  const made: string[] = [];
+  const project = async (monthlyBudgetUsd: string) => {
+    const [row] = await db
+      .insert(projects)
+      .values({
+        name: "Reservation lifecycle test",
+        slug: `it-${randomUUID()}`,
+        monthlyBudgetUsd,
+      })
+      .returning();
+    made.push(row.id);
+    return row.id;
+  };
+  const held = async (id: string, at?: Date) =>
+    (await getBudgetCheckInputs(db, id, undefined, at))?.monthHeldUsd;
+  const spent = async (id: string) =>
+    (await getBudgetCheckInputs(db, id, undefined))?.monthSpentUsd;
+  const reservation = async (id: string, key: string) =>
+    (
+      await db
+        .select()
+        .from(budgetReservations)
+        .where(eq(budgetReservations.projectId, id))
+    ).find((r) => r.reservationKey === key)!;
+
+  afterAll(async () => {
+    for (const id of made) {
+      await db.delete(projects).where(eq(projects.id, id));
+    }
+  });
+
+  it("grants exactly 5 of 100 concurrent $2 holds on a $10 budget", async () => {
+    const id = await project("10.00");
+    const results = await Promise.all(
+      Array.from({ length: 100 }, (_, i) =>
+        reserveBudget(db, id, request(`c-${i}`, "2.00")),
+      ),
+    );
+    expect(results.filter((r) => r.ok && r.reservation)).toHaveLength(5);
+    expect(results.filter((r) => r.ok && !r.decision.allowed)).toHaveLength(95);
+    expect(await held(id)).toBe("10.000000");
+  });
+
+  it("keeps counting a hold settled by unpriced usage until it is priced", async () => {
+    const id = await project("10.00");
+    const unknown = `it-unknown-${randomUUID()}`;
+    await reserveBudget(db, id, request("u", "9.00"));
+    const recorded = await recordUsage(
+      db,
+      usage({ projectId: id, model: unknown, reservationId: "u" }),
+    );
+    expect(recorded.ok && recorded.event.pricingStatus).toBe("unpriced");
+    const row = await reservation(id, "u");
+    expect(row.status).toBe("awaiting_price");
+    expect(row.usageEventId).toBe(recorded.ok && recorded.event.id);
+    // The cost is unknown, so the $9 still counts and the budget is not free.
+    expect(await held(id)).toBe("9.000000");
+    const refused = await reserveBudget(db, id, request("next", "2.00"));
+    expect(refused.ok && refused.decision.reasons).toEqual(["monthly_budget"]);
+    // It can't be released to free the budget either...
+    await endReservation(db, {
+      projectId: id,
+      reservationId: "u",
+      status: "released",
+    });
+    expect((await reservation(id, "u")).status).toBe("awaiting_price");
+    // ...nor does it lapse with time.
+    expect(await held(id, new Date(Date.now() + 2 * 86_400_000))).toBe(
+      "9.000000",
+    );
+
+    // Once priced, the usage counts instead of the hold.
+    const [price] = await db
+      .insert(modelPricing)
+      .values({
+        provider: "other",
+        model: unknown,
+        inputPerMTokUsd: "1",
+        outputPerMTokUsd: "1",
+        effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+      })
+      .returning();
+    try {
+      await repriceUnpriced(db, COMMAND_LINE);
+      expect((await reservation(id, "u")).status).toBe("settled");
+      expect(await spent(id)).toBe("0.100000");
+      expect(await held(id)).toBe("0.000000");
+      const allowed = await reserveBudget(db, id, request("after", "2.00"));
+      expect(allowed.ok && allowed.decision.allowed).toBe(true);
+    } finally {
+      await db.delete(modelPricing).where(eq(modelPricing.id, price.id));
+    }
+  });
+
+  it("settles a hold whose usage arrives after it lapsed, counting it once", async () => {
+    const id = await project("10.00");
+    const at = new Date(Date.now() - 5 * 60_000);
+    await reserveBudget(
+      db,
+      id,
+      request("late", "0.50", { ttlSeconds: 60 }),
+      at,
+    );
+    expect(await held(id)).toBe("0.000000");
+    const input = usage({
+      projectId: id,
+      reservationId: "late",
+      requestId: `req-${randomUUID()}`,
+    });
+    await recordUsage(db, input);
+    const row = await reservation(id, "late");
+    expect(row.status).toBe("settled");
+    expect(row.endedAt! > row.expiresAt).toBe(true);
+    expect(await spent(id)).toBe("0.100000");
+    expect(await held(id)).toBe("0.000000");
+    // Settling again, by a retry, changes nothing.
+    await recordUsage(db, input);
+    expect((await reservation(id, "late")).endedAt).toEqual(row.endedAt);
+    expect(await spent(id)).toBe("0.100000");
+  });
+
+  it("reports lapsed holds, overruns, unpriced and late settlements", async () => {
+    const id = await project("10.00");
+    const at = new Date(Date.now() - 5 * 60_000);
+    // Held $0.05; the usage cost $0.10.
+    await reserveBudget(db, id, request("over", "0.05"));
+    await recordUsage(db, usage({ projectId: id, reservationId: "over" }));
+    // Lapsed and never resolved.
+    await reserveBudget(
+      db,
+      id,
+      request("gone", "0.25", { ttlSeconds: 60 }),
+      at,
+    );
+    // Settled after it lapsed.
+    await reserveBudget(
+      db,
+      id,
+      request("slow", "0.20", { ttlSeconds: 60 }),
+      at,
+    );
+    await recordUsage(db, usage({ projectId: id, reservationId: "slow" }));
+    // Settled by unpriced usage.
+    await reserveBudget(db, id, request("unk", "0.30"));
+    await recordUsage(
+      db,
+      usage({
+        projectId: id,
+        model: `it-unknown-${randomUUID()}`,
+        reservationId: "unk",
+      }),
+    );
+    // Released in time: not a problem.
+    await reserveBudget(db, id, request("fine", "0.40"));
+    await endReservation(db, {
+      projectId: id,
+      reservationId: "fine",
+      status: "released",
+    });
+
+    const rows = await getReservationHealth(
+      db,
+      { organizationId: DEFAULT_ORGANIZATION_ID },
+      new Date(Date.now() - 86_400_000),
+    );
+    expect(rows.find((r) => r.projectId === id)).toEqual({
+      projectId: id,
+      projectName: "Reservation lifecycle test",
+      holds: 5,
+      lapsed: 1,
+      lapsedUsd: "0.250000",
+      awaitingPrice: 1,
+      awaitingPriceUsd: "0.300000",
+      overruns: 1,
+      overrunUsd: "0.050000",
+      endedLate: 1,
+    });
+    // Another organization sees none of it.
+    const other = await getReservationHealth(
+      db,
+      { organizationId: randomUUID() },
+      new Date(Date.now() - 86_400_000),
+    );
+    expect(other).toEqual([]);
   });
 });
