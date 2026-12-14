@@ -13,6 +13,7 @@ import { BrandMark } from "./dashboard-nav";
 import { BudgetField } from "./landing/budget-field";
 import { serif } from "./landing/fonts";
 import { HeroDashboard } from "./landing/hero-dashboard";
+import { HeroVideo } from "./landing/hero-video";
 import { LandingMotion } from "./landing/landing-motion";
 import {
   BillScene,
@@ -150,9 +151,15 @@ function Arrow() {
 }
 
 /** The calls to action, shared by the hero and the closing section. */
-function Actions({ canSignUp }: { canSignUp: boolean }) {
+function Actions({
+  canSignUp,
+  className = "",
+}: {
+  canSignUp: boolean;
+  className?: string;
+}) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
       {canSignUp && (
         <Link
           href="/signup"
@@ -242,12 +249,12 @@ export default function Home() {
         {/* Hero: the headline above a field of spend you can cap. */}
         <section className="lp-hero" data-motion>
           <BudgetField />
-          <div className="lp-hero-copy mx-auto max-w-[88rem] px-5 sm:px-10">
+          <div className="lp-hero-copy mx-auto max-w-[88rem] px-5 text-center sm:px-10">
             <p className="lp-eyebrow lp-fade-in" style={vars({ "--d": "0ms" })}>
               <span className="lp-eyebrow-dot" />
               {PRODUCT_CATEGORY} · Open source
             </p>
-            <h1 className="lp-display mt-6">
+            <h1 className="lp-display lp-hero-title mt-6">
               {/* Read once as a sentence; the animated words are for the eye. */}
               <span className="sr-only">{PRODUCT_TAGLINE}</span>
               {HEADLINE.map((line) => (
@@ -266,7 +273,7 @@ export default function Home() {
               ))}
             </h1>
             <div
-              className="lp-fade-in mt-8 flex max-w-xl flex-col gap-8"
+              className="lp-fade-in mx-auto mt-6 flex max-w-2xl flex-col items-center gap-6"
               style={vars({ "--d": "700ms" })}
             >
               <p className="text-lg leading-relaxed text-[var(--lp-paper-soft)]">
@@ -275,8 +282,14 @@ export default function Home() {
                 keep spending within budget, bill customers for their usage, and
                 see which customers are worth serving.
               </p>
-              <Actions canSignUp={canSignUp} />
+              <Actions canSignUp={canSignUp} className="justify-center" />
             </div>
+          </div>
+          <div
+            className="lp-fade-in mx-auto max-w-[88rem] px-5 sm:px-10"
+            style={vars({ "--d": "900ms" })}
+          >
+            <HeroVideo />
           </div>
         </section>
 

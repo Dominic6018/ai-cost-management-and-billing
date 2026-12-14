@@ -1,0 +1,133 @@
+WEBVTT
+
+00:00:00.400 --> 00:00:03.267
+Your AI agency is growing.
+
+00:00:03.400 --> 00:00:06.733
+More clients, more automation, more revenue.
+
+00:00:06.867 --> 00:00:10.600
+But what if your busiest customer is
+
+00:00:10.733 --> 00:00:14.467
+actually costing you more than they pay?
+
+00:00:15.400 --> 00:00:18.467
+Three clients, a thousand dollars a month each.
+
+00:00:18.600 --> 00:00:21.033
+But one of them uses thirteen
+
+00:00:21.167 --> 00:00:23.600
+hundred and fifty dollars of AI.
+
+00:00:23.733 --> 00:00:27.100
+That's a loss of three hundred and fifty dollars,
+
+00:00:27.233 --> 00:00:29.033
+before salaries or support.
+
+00:00:29.167 --> 00:00:32.233
+Your provider invoices tell you what you spent.
+
+00:00:32.367 --> 00:00:34.467
+Not which customer spent it.
+
+00:00:35.400 --> 00:00:39.333
+Then an agent gets stuck retrying a failed task.
+
+00:00:39.467 --> 00:00:44.133
+Calls multiply, costs climb, and the customer still gets no result.
+
+00:00:44.267 --> 00:00:48.567
+Agents can use several times the tokens of a chat.
+
+00:00:48.700 --> 00:00:51.867
+By the time a spending alert arrives,
+
+00:00:52.000 --> 00:00:54.467
+the money is already spent.
+
+00:00:55.400 --> 00:01:00.067
+MeterVanta brings AI costs, spending controls and customer billing together,
+
+00:01:00.200 --> 00:01:04.467
+so you can see the money, and steer it.
+
+00:01:05.400 --> 00:01:09.700
+MeterVanta prices every request and ties it to the customer,
+
+00:01:09.833 --> 00:01:12.267
+agent and feature behind it.
+
+00:01:12.400 --> 00:01:15.967
+Now you can see which accounts earn money,
+
+00:01:16.100 --> 00:01:20.400
+which ones lose it, and where the cost comes from.
+
+00:01:20.533 --> 00:01:23.733
+Customer C's inbox triage agent cost more
+
+00:01:23.867 --> 00:01:26.667
+than the account paid last month.
+
+00:01:26.800 --> 00:01:31.467
+That's what you need to fix the price, or the workflow.
+
+00:01:32.400 --> 00:01:37.267
+MeterVanta can hold budget before a supported step runs.
+
+00:01:37.400 --> 00:01:42.233
+Ten requests arrive at once with ten dollars left.
+
+00:01:42.367 --> 00:01:48.133
+Five are allowed, five are refused: never more than the budget.
+
+00:01:48.267 --> 00:01:51.767
+And when an agent starts looping,
+
+00:01:51.900 --> 00:01:55.833
+the circuit breaker refuses its new requests,
+
+00:01:55.967 --> 00:01:59.467
+while your other customers keep working.
+
+00:02:00.400 --> 00:02:04.533
+Usage from OpenAI, Anthropic and Google lands in one record.
+
+00:02:04.667 --> 00:02:08.800
+A usage report sent twice is counted once, not twice.
+
+00:02:08.933 --> 00:02:11.667
+Compare it with the provider's bill,
+
+00:02:11.800 --> 00:02:15.200
+and a seven-dollar gap stands out to investigate.
+
+00:02:15.333 --> 00:02:19.833
+At month end, each customer is charged from the same records,
+
+00:02:19.967 --> 00:02:24.467
+with draft invoices in Stripe for you to review and send.
+
+00:02:25.400 --> 00:02:29.333
+See which customer will run through its
+
+00:02:29.467 --> 00:02:32.967
+limit before the month is out.
+
+00:02:33.100 --> 00:02:37.500
+And measure what each completed task really costs:
+
+00:02:37.633 --> 00:02:42.933
+ten cents for one customer, a dollar sixty-five for another.
+
+00:02:43.067 --> 00:02:47.467
+Spending more on AI doesn't mean delivering more.
+
+00:02:48.400 --> 00:02:54.100
+Know what AI costs your business. Control what you spend.
+
+00:02:54.233 --> 00:02:59.467
+Bill what you're owed. Protect your margins, with MeterVanta.

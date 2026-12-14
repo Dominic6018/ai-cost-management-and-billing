@@ -222,8 +222,7 @@
 .lp-hero {
   position: relative;
   isolation: isolate;
-  min-height: max(100svh, 46rem);
-  padding: 8rem 0 13rem;
+  padding: 5.5rem 0 10rem;
   background: var(--lp-ink);
   color: var(--lp-paper);
   overflow: hidden;
@@ -237,13 +236,12 @@
   z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(to bottom, var(--lp-ink) 8%, transparent 42%),
-    linear-gradient(
-      100deg,
-      var(--lp-ink) 0%,
-      rgb(12 15 14 / 0.78) 34%,
-      transparent 62%
-    );
+    radial-gradient(
+      60rem 26rem at 50% 17rem,
+      rgb(12 15 14 / 0.82),
+      transparent 70%
+    ),
+    linear-gradient(to bottom, var(--lp-ink) 4%, transparent 30%);
 }
 
 @media (min-width: 1024px) {
@@ -279,6 +277,60 @@
 
 .lp-hero-copy {
   position: relative;
+}
+
+/* Centred, and small enough that the copy fills about the top half of the
+   screen, with the video below it. */
+.lp-hero-title {
+  font-size: clamp(2.5rem, 4.6vw, 4.25rem);
+}
+
+/* The product video: it starts tipped back under the copy and settles flat
+   as the page scrolls, by which point all of it is on screen. */
+.lp-hero-video {
+  position: relative;
+  margin: clamp(2.5rem, 5vh, 3.5rem) auto 0;
+  max-width: 68rem;
+  perspective: 1800px;
+}
+
+.lp-hero-video-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  background: var(--lp-ink-raised);
+  box-shadow:
+    0 0 0 1px rgb(241 239 232 / 0.1),
+    0 40px 120px -30px rgb(0 0 0 / 0.85),
+    0 0 90px -30px rgb(74 222 128 / 0.35);
+  transform-origin: 50% 0;
+}
+
+.lp-progress .lp-hero-video-frame {
+  transform: rotateX(calc((1 - var(--p, 1)) * 22deg))
+    scale(calc(0.92 + var(--p, 1) * 0.08));
+  will-change: transform;
+}
+
+.lp-hero-video-media {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: var(--lp-ink);
+}
+
+.lp-hero-video-media::cue {
+  font-size: 0.72em;
+  background: rgb(8 10 9 / 0.78);
+}
+
+.lp-hero-video-caption {
+  margin-top: 1rem;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--lp-paper-soft);
 }
 
 .lp-eyebrow {

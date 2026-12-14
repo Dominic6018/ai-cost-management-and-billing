@@ -1,0 +1,145 @@
+{
+  "fps": 30,
+  "durationInFrames": 5400,
+  "scenes": [
+    {
+      "id": "s1",
+      "title": "More customers. Less profit?",
+      "from": 0,
+      "to": 450,
+      "headline": "Your most active AI customer might be your least profitable one.",
+      "narration": [
+        "Your AI agency is growing.",
+        "More clients, more automation, more revenue.",
+        "But what if your busiest customer is actually costing you more than they pay?"
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "The hidden cost of serving your customers",
+      "from": 450,
+      "to": 1050,
+      "headline": "Revenue is visible. Hidden losses are not.",
+      "narration": [
+        "Three clients, a thousand dollars a month each.",
+        "But one of them uses thirteen hundred and fifty dollars of AI.",
+        "That's a loss of three hundred and fifty dollars, before salaries or support.",
+        "Your provider invoices tell you what you spent.",
+        "Not which customer spent it."
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "Paying for AI that delivers nothing",
+      "from": 1050,
+      "to": 1650,
+      "headline": "An alert cannot recover money already spent.",
+      "narration": [
+        "Then an agent gets stuck retrying a failed task.",
+        "Calls multiply, costs climb, and the customer still gets no result.",
+        "Agents can use several times the tokens of a chat.",
+        "By the time a spending alert arrives, the money is already spent."
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "Introducing MeterVanta",
+      "from": 1650,
+      "to": 1950,
+      "headline": "Meet MeterVanta.",
+      "narration": [
+        "MeterVanta brings AI costs, spending controls and customer billing together,",
+        "so you can see the money, and steer it."
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "Discover which customers actually make you money",
+      "from": 1950,
+      "to": 2760,
+      "headline": "Know which customers are profitable.",
+      "narration": [
+        "MeterVanta prices every request and ties it to the customer, agent and feature behind it.",
+        "Now you can see which accounts earn money, which ones lose it, and where the cost comes from.",
+        "Customer C's inbox triage agent cost more than the account paid last month.",
+        "That's what you need to fix the price, or the workflow."
+      ]
+    },
+    {
+      "id": "s6",
+      "title": "Protect your money before it is spent",
+      "from": 2760,
+      "to": 3600,
+      "headline": "Prevent overspending. Don't just report it.",
+      "narration": [
+        "MeterVanta can hold budget before a supported step runs.",
+        "Ten requests arrive at once with ten dollars left.",
+        "Five are allowed, five are refused: never more than the budget.",
+        "And when an agent starts looping, the circuit breaker refuses its new requests,",
+        "while your other customers keep working."
+      ]
+    },
+    {
+      "id": "s7",
+      "title": "Turn AI usage into accurate customer revenue",
+      "from": 3600,
+      "to": 4350,
+      "headline": "Stop losing money between usage and billing.",
+      "narration": [
+        "Usage from OpenAI, Anthropic and Google lands in one record.",
+        "A usage report sent twice is counted once, not twice.",
+        "Compare it with the provider's bill, and a seven-dollar gap stands out to investigate.",
+        "At month end, each customer is charged from the same records,",
+        "with draft invoices in Stripe for you to review and send."
+      ]
+    },
+    {
+      "id": "s8",
+      "title": "Grow without losing financial control",
+      "from": 4350,
+      "to": 5040,
+      "headline": "Make every AI dollar accountable.",
+      "narration": [
+        "See which customer will run through its limit before the month is out.",
+        "And measure what each completed task really costs:",
+        "ten cents for one customer, a dollar sixty-five for another.",
+        "Spending more on AI doesn't mean delivering more."
+      ]
+    },
+    {
+      "id": "s9",
+      "title": "A better foundation for your AI business",
+      "from": 5040,
+      "to": 5400,
+      "headline": "Grow your AI business. Not your unexpected costs.",
+      "narration": [
+        "Know what AI costs your business. Control what you spend.",
+        "Bill what you're owed. Protect your margins, with MeterVanta."
+      ]
+    }
+  ],
+  "cues": [
+    { "at": 70, "sfx": "rise" },
+    { "at": 560, "sfx": "tick" },
+    { "at": 620, "sfx": "tick" },
+    { "at": 680, "sfx": "tick" },
+    { "at": 735, "sfx": "thud" },
+    { "at": 1100, "sfx": "whoosh" },
+    { "at": 1430, "sfx": "alert" },
+    { "at": 1690, "sfx": "swell" },
+    { "at": 1790, "sfx": "impact" },
+    { "at": 2230, "sfx": "ping" },
+    { "at": 2930, "sfx": "chime" },
+    { "at": 2938, "sfx": "chime" },
+    { "at": 2946, "sfx": "chime" },
+    { "at": 2954, "sfx": "chime" },
+    { "at": 2962, "sfx": "chime" },
+    { "at": 2975, "sfx": "reject" },
+    { "at": 3335, "sfx": "breaker" },
+    { "at": 3720, "sfx": "ping" },
+    { "at": 3900, "sfx": "ping" },
+    { "at": 4560, "sfx": "tick" },
+    { "at": 5200, "sfx": "swell" },
+    { "at": 5250, "sfx": "resolve" }
+  ]
+}

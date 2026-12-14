@@ -10,3 +10,5 @@ npm-debug.log*
 .vscode
 .idea
 .claude
+# The marketing video is its own project.
+marketing

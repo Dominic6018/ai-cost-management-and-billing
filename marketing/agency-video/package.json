@@ -1,0 +1,28 @@
+{
+  "name": "metervanta-agency-video",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MeterVanta's three-minute agency product video, built with Remotion",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio",
+    "audio": "node scripts/audio.mjs",
+    "captions": "node scripts/captions.mjs",
+    "render": "remotion render AgencyVideo out/metervanta-agency-product-video.mp4",
+    "render:captioned": "remotion render AgencyVideoCaptioned out/metervanta-agency-product-video-captioned.mp4",
+    "thumbnail": "remotion still Thumbnail out/metervanta-thumbnail.png",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/google-fonts": "4.0.548",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}
