@@ -3,7 +3,12 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import type { AuditActor } from "./audit";
 import { audited } from "./audit";
-import { projects, usageEvents, type UnpricedReason } from "./schema";
+import {
+  budgetReservations,
+  projects,
+  usageEvents,
+  type UnpricedReason,
+} from "./schema";
 import { inOrganization, type OrganizationScope } from "./scope";
 import { costColumns, priceUsage } from "./usage";
 import { unitsFromEvent } from "@/lib/units";
@@ -138,6 +143,19 @@ export async function repriceUnpriced<
           )
           .returning({ id: usageEvents.id });
         n += updated.length;
+        // A hold settled by this usage counted at its full amount while the
+        // cost was unknown; now the usage itself counts instead.
+        if (updated.length > 0) {
+          await tx
+            .update(budgetReservations)
+            .set({ status: "settled" })
+            .where(
+              and(
+                eq(budgetReservations.usageEventId, event.id),
+                eq(budgetReservations.status, "awaiting_price"),
+              ),
+            );
+        }
       }
       return {
         result: n,

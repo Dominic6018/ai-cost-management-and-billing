@@ -860,13 +860,21 @@ export const ingestionCounts = pgTable(
   ],
 );
 
-export const RESERVATION_STATUSES = ["held", "released", "settled"] as const;
+export const RESERVATION_STATUSES = [
+  "held",
+  "released",
+  "settled",
+  "awaiting_price",
+] as const;
 export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
 
 /**
  * Budget held for a step before it spends (POST /api/budget/reserve).
  * Unexpired holds count against the budgets like recorded spend, until
- * released, settled by recorded usage, or past `expires_at`.
+ * released, settled by recorded usage, or past `expires_at`. A hold
+ * settled by usage that has no price yet is `awaiting_price`: its cost
+ * is unknown, so it keeps counting, whatever its expiry, until the usage
+ * is priced and it becomes `settled`.
  */
 export const budgetReservations = pgTable(
   "budget_reservations",
@@ -887,23 +895,46 @@ export const budgetReservations = pgTable(
       .notNull()
       .defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    // The usage that settled the hold, so its actual cost can be compared
+    // with the amount held.
+    usageEventId: uuid("usage_event_id").references(() => usageEvents.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [
     uniqueIndex("budget_reservations_project_key_idx").on(
       t.projectId,
       t.reservationKey,
     ),
-    // Serves the sum of a project's unexpired holds.
     // Serves the sum of a customer's unexpired holds.
     index("budget_reservations_customer_held_idx")
       .on(t.customerId, t.expiresAt)
       .where(sql`${t.status} = 'held' and ${t.customerId} is not null`),
+    // Serves the sum of a project's unexpired holds.
     index("budget_reservations_held_idx")
       .on(t.projectId, t.expiresAt)
       .where(sql`${t.status} = 'held'`),
+    // Serves the sums of holds still waiting for their usage to be priced.
+    index("budget_reservations_awaiting_price_idx")
+      .on(t.projectId)
+      .where(sql`${t.status} = 'awaiting_price'`),
+    index("budget_reservations_customer_awaiting_price_idx")
+      .on(t.customerId)
+      .where(
+        sql`${t.status} = 'awaiting_price' and ${t.customerId} is not null`,
+      ),
+    // Keeps deleting usage (and its set-null here) from scanning holds.
+    index("budget_reservations_usage_event_idx")
+      .on(t.usageEventId)
+      .where(sql`${t.usageEventId} is not null`),
+    // Serves the reservation health on /ingestion.
+    index("budget_reservations_project_created_idx").on(
+      t.projectId,
+      t.createdAt,
+    ),
     check(
       "budget_reservations_status_valid",
-      sql`${t.status} in ('held', 'released', 'settled')`,
+      sql`${t.status} in ('held', 'released', 'settled', 'awaiting_price')`,
     ),
     check("budget_reservations_amount_valid", sql`${t.amountUsd} >= 0`),
     check(

@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import {
@@ -141,9 +141,14 @@ export async function reserveBudget<
 }
 
 /**
- * Ends a hold early: "released" when the step didn't spend, "settled"
- * when its usage has been recorded. Only a hold that's still held changes,
- * so this is safe to repeat. Returns the reservation as it now is.
+ * Ends a hold: "released" when the step didn't spend; "settled" when its
+ * usage has been recorded, or "awaiting_price" when that usage has no
+ * price yet, which keeps the hold counting until it's priced. Only a hold
+ * that's still held changes, so this is safe to repeat and an
+ * awaiting-price hold can't be released. A hold past its expiry no longer
+ * counts, but can still be ended, so a step that outlived it is recorded
+ * as settled late (`ended_at` after `expires_at`) rather than left
+ * unresolved. Returns the reservation as it now is.
  */
 export async function endReservation(
   db: Pick<PgDatabase<PgQueryResultHKT>, "select" | "update">,
@@ -152,11 +157,14 @@ export async function endReservation(
     reservationId,
     status,
     now = new Date(),
+    usageEventId,
   }: {
     projectId: string;
     reservationId: string;
-    status: "released" | "settled";
+    status: "released" | "settled" | "awaiting_price";
     now?: Date;
+    /** The usage that settled the hold. */
+    usageEventId?: string;
   },
 ): Promise<BudgetReservation | undefined> {
   const match = and(
@@ -165,14 +173,8 @@ export async function endReservation(
   );
   const [ended] = await db
     .update(budgetReservations)
-    .set({ status, endedAt: now })
-    .where(
-      and(
-        match,
-        eq(budgetReservations.status, "held"),
-        gt(budgetReservations.expiresAt, now),
-      ),
-    )
+    .set({ status, endedAt: now, usageEventId: usageEventId ?? null })
+    .where(and(match, eq(budgetReservations.status, "held")))
     .returning();
   if (ended) return ended;
   const [current] = await db.select().from(budgetReservations).where(match);

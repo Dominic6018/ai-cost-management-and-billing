@@ -20,6 +20,7 @@ const reservation: BudgetReservation = {
   expiresAt: new Date("2026-11-10T12:10:00Z"),
   createdAt: now,
   endedAt: null,
+  usageEventId: null,
 };
 
 const decision = decideBudgetCheck(

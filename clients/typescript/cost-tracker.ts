@@ -217,8 +217,12 @@ export interface Reservation {
   amountUsd: string;
   runId: string | null;
   customerId: string | null;
-  /** "expired" once past `expiresAt`, when it stops counting. */
-  status: "held" | "released" | "settled" | "expired";
+  /**
+   * "expired" once past `expiresAt`, when it stops counting;
+   * "awaiting_price" when settled by usage that has no price yet, which
+   * keeps counting at the amount held until the usage is priced.
+   */
+  status: "held" | "released" | "settled" | "expired" | "awaiting_price";
   expiresAt: string;
 }
 

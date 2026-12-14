@@ -284,7 +284,8 @@ class Reservation:
     #: The amount held, as an exact decimal string.
     amount_usd: str
     run_id: Optional[str]
-    #: "held", "released", "settled", or "expired" once past expires_at.
+    #: "held", "released", "settled", "expired" once past expires_at, or
+    #: "awaiting_price" when settled by usage with no price yet (still counts).
     status: str
     expires_at: str
 
