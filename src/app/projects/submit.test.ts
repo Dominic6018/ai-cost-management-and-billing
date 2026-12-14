@@ -11,6 +11,12 @@ const project: Project = {
   runBudgetUsd: null,
   runMaxSteps: null,
   runMaxSeconds: null,
+  breakerMode: "off",
+  breakerWindowSeconds: 300,
+  breakerMaxWindowSpendUsd: null,
+  breakerMaxWindowRequests: null,
+  breakerMaxStepUsd: null,
+  breakerCooldownSeconds: 600,
   createdAt: new Date(),
   updatedAt: new Date(),
 };

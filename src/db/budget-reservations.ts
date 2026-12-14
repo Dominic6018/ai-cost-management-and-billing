@@ -9,6 +9,7 @@ import {
 import { toMicros } from "@/lib/budget";
 import type { ReserveRequest } from "@/lib/budget-reservations";
 import { getBudgetCheckInputs } from "./budget-check";
+import { breakerPolicy, evaluateBreaker } from "./circuit-breakers";
 import {
   auditLog,
   billingCustomers,
@@ -80,7 +81,7 @@ export async function reserveBudget<
 ): Promise<ReserveResult> {
   return db.transaction(async (tx) => {
     const [project] = await tx
-      .select({ id: projects.id, organizationId: projects.organizationId })
+      .select()
       .from(projects)
       .where(eq(projects.id, projectId))
       .for("update");
@@ -147,7 +148,26 @@ export async function reserveBudget<
       } as const;
     }
 
+    // The circuit breaker first: a rate limit in front of the budgets.
+    const policy = breakerPolicy(project);
+    const breaker = policy
+      ? await evaluateBreaker(tx, project, policy, request, now)
+      : null;
     const decision = decideBudgetCheck(request, inputs, now);
+    if (breaker) {
+      decision.circuit = {
+        scope: breaker.scope,
+        key: breaker.key,
+        mode: breaker.mode === "enforce" ? "enforce" : "monitor",
+        state: breaker.state,
+        tripped: breaker.reasons,
+        retryAt: breaker.retryAt?.toISOString() ?? null,
+      };
+      if (breaker.refuse && breaker.refusal) {
+        decision.allowed = false;
+        decision.reasons.push(breaker.refusal);
+      }
+    }
     if (!decision.allowed) {
       // A run that has reached a limit is stopped in the database, under
       // this lock, so every instance refuses it from now on, with a reason

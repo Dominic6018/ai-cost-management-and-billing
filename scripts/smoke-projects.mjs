@@ -432,12 +432,51 @@ step("editing clears the budget and renames the project");
   assert.match(edit.html, /value="42\.50"/, "edit form is prefilled");
   assert.match(edit.html, /value="1\.25"/, "run budget is prefilled");
 
-  const result = await submit(editPath, {
-    name: "Smoke Project Renamed",
-    slug,
-    monthlyBudgetUsd: "",
+  // The edit page has two forms (the project, and its circuit breaker),
+  // so send only the project form's fields, as a browser would.
+  const form = formFields(edit.html, 'name="monthlyBudgetUsd"');
+  form.set("name", "Smoke Project Renamed");
+  form.set("slug", slug);
+  form.set("monthlyBudgetUsd", "");
+  const result = await fetch(base + editPath, {
+    method: "POST",
+    body: form,
+    headers: { cookie },
+    redirect: "manual",
   });
+  await result.text();
   assert.equal(result.status, 303, "redirect after edit");
+
+  // The circuit breaker form saves on its own, and refuses a breaker
+  // turned on without a limit.
+  const breaker = (fields) => {
+    const body = formFields(edit.html, 'name="breakerMode"');
+    for (const [name, value] of Object.entries(fields)) body.set(name, value);
+    return fetch(base + editPath, {
+      method: "POST",
+      body,
+      headers: { cookie },
+    }).then((r) => r.text());
+  };
+  const noLimit = await breaker({
+    breakerMode: "enforce",
+    breakerWindowSeconds: "300",
+    breakerCooldownSeconds: "600",
+  });
+  assert.match(noLimit, /Set at least one limit/);
+  await breaker({
+    breakerMode: "monitor",
+    breakerWindowSeconds: "300",
+    breakerMaxWindowSpendUsd: "5",
+    breakerCooldownSeconds: "600",
+  });
+  const saved = await page(editPath);
+  assert.match(saved.html, /value="5\.00"/, "breaker limit saved");
+  assert.match(
+    saved.html,
+    /<option value="monitor" selected=""/,
+    "breaker mode saved",
+  );
 
   const after = await page("/projects");
   const updated = after.html.split("<tr").find((r) => r.includes(slug));

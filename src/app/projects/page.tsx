@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DashboardShell } from "../dashboard-shell";
 import { db } from "@/db";
 import { listProjects } from "@/db/projects";
+import { listBreakers } from "@/db/circuit-breakers";
 import { listRunStops } from "@/db/run-stops";
 import { organizationScope } from "@/db/scope";
 import { getSpendOverview } from "@/db/spend";
@@ -12,6 +13,7 @@ import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/roles";
 import { BudgetAlerts } from "../budget-alerts";
 import { BudgetStatusBadge } from "../budget-status";
+import { CircuitBreakers } from "./circuit-breakers";
 import { StoppedRuns } from "./stopped-runs";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -23,10 +25,11 @@ export default async function ProjectsPage() {
   const user = await requireUser("/projects");
   const canManage = can(user, "projects:manage");
   const canManageKeys = can(user, "api_keys:manage");
-  const [projects, overview, stops] = await Promise.all([
+  const [projects, overview, stops, breakers] = await Promise.all([
     listProjects(db, organizationScope(user)),
     getSpendOverview(db, organizationScope(user)),
     listRunStops(db, organizationScope(user)),
+    listBreakers(db, organizationScope(user)),
   ]);
   const monthSpend = new Map(overview.projects.map((p) => [p.id, p.month]));
 
@@ -139,6 +142,7 @@ export default async function ProjectsPage() {
           </table>
         </div>
       )}
+      <CircuitBreakers breakers={breakers} canManage={canManage} />
       <StoppedRuns stops={stops} canManage={canManage} />
     </DashboardShell>
   );

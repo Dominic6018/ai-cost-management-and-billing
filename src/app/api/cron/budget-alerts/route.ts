@@ -3,6 +3,7 @@ import {
   runBudgetAlerts,
   runSpendSignalAlerts,
 } from "@/db/budget-notifications";
+import { runCircuitAlerts } from "@/db/circuit-alerts";
 import { runCustomerLimitAlerts } from "@/db/customer-limit-alerts";
 import {
   configuredChannels,
@@ -31,6 +32,7 @@ export const GET = createCronHandler({
       ...(await runBudgetAlerts(db, options)),
       ...(await runSpendSignalAlerts(db, options)),
       ...(await runCustomerLimitAlerts(db, options)),
+      ...(await runCircuitAlerts(db, options)),
     ];
     return {
       checked: results.length,

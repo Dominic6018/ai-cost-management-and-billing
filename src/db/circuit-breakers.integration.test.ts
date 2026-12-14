@@ -1,0 +1,380 @@
+import "dotenv/config";
+import { randomUUID } from "node:crypto";
+import { and, eq, inArray } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import postgres from "postgres";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ReserveRequest } from "@/lib/budget-reservations";
+import { parseEnv } from "@/lib/env";
+import type { UsageInput } from "@/lib/usage";
+import { endReservation, reserveBudget } from "./budget-reservations";
+import { runCircuitAlerts } from "./circuit-alerts";
+import {
+  BREAKER_ACTOR,
+  listBreakers,
+  resetBreaker,
+  saveBreakerSettings,
+} from "./circuit-breakers";
+import {
+  auditLog,
+  circuitBreakers,
+  DEFAULT_ORGANIZATION_ID,
+  modelPricing,
+  projects,
+} from "./schema";
+import { recordUsage } from "./usage";
+
+// Runs against the database in DATABASE_URL after `npm run db:migrate`.
+const url = parseEnv().DATABASE_URL;
+const client = postgres(url, { max: 10, onnotice: () => {} });
+const db = drizzle(client);
+
+const model = `it-breaker-${randomUUID()}`;
+const own = { organizationId: DEFAULT_ORGANIZATION_ID };
+const admin = { userId: null, label: "admin@example.com", ...own };
+const made: string[] = [];
+let priceId: string;
+
+beforeAll(async () => {
+  const [price] = await db
+    .insert(modelPricing)
+    .values({
+      provider: "other",
+      model,
+      inputPerMTokUsd: "1",
+      outputPerMTokUsd: "1",
+      effectiveFrom: new Date("2026-01-01T00:00:00Z"),
+    })
+    .returning();
+  priceId = price.id;
+});
+
+afterAll(async () => {
+  if (made.length > 0) {
+    // The breaker's and the run's audit entries name the project.
+    const entries = await db.select().from(auditLog);
+    const ids = entries
+      .filter((e) => made.includes(String(e.details?.projectId)))
+      .map((e) => e.id);
+    if (ids.length > 0) {
+      await db.delete(auditLog).where(inArray(auditLog.id, ids));
+    }
+    await db.delete(projects).where(inArray(projects.id, made));
+  }
+  await db.delete(modelPricing).where(eq(modelPricing.id, priceId));
+  await client.end();
+});
+
+/** A project with a $100 monthly budget and the breaker as given. */
+async function project(
+  breaker: Partial<typeof projects.$inferInsert>,
+): Promise<string> {
+  const [row] = await db
+    .insert(projects)
+    .values({
+      name: "Breaker test",
+      slug: `it-${randomUUID()}`,
+      monthlyBudgetUsd: "100.00",
+      breakerMode: "enforce",
+      breakerWindowSeconds: 60,
+      breakerCooldownSeconds: 60,
+      ...breaker,
+    })
+    .returning();
+  made.push(row.id);
+  return row.id;
+}
+
+const step = (
+  key: string,
+  ids: { runId?: string; customerId?: string },
+  usd = "0.10",
+): ReserveRequest => ({
+  reservationId: key,
+  estimateMicros: BigInt(Math.round(Number(usd) * 1e6)),
+  ttlSeconds: 600,
+  ...ids,
+});
+
+/** $0.10 of usage: 100,000 input tokens at $1 per million. */
+const usage = (projectId: string, runId: string, reservationId: string) =>
+  ({
+    projectId,
+    provider: "other",
+    model,
+    inputTokens: 100_000,
+    outputTokens: 0,
+    cachedInputTokens: 0,
+    cacheWriteInputTokens: 0,
+    cacheWrite1hInputTokens: 0,
+    serviceTier: "standard",
+    webSearchRequests: 0,
+    audioInputTokens: 0,
+    cachedAudioInputTokens: 0,
+    audioOutputTokens: 0,
+    imageInputTokens: 0,
+    cachedImageInputTokens: 0,
+    imageOutputTokens: 0,
+    occurredAt: new Date(),
+    runId,
+    reservationId,
+  }) satisfies UsageInput;
+
+const breakerOf = async (projectId: string) =>
+  db
+    .select()
+    .from(circuitBreakers)
+    .where(eq(circuitBreakers.projectId, projectId));
+
+describe("circuit breaker", () => {
+  it("stops a runaway agent long before its budget is gone", async () => {
+    // $1 a minute per run; the month allows $100.
+    const id = await project({ breakerMaxWindowSpendUsd: "1.00" });
+    let spent = 0;
+    let refusedAt = 0;
+    for (let i = 1; i <= 50; i++) {
+      const r = await reserveBudget(db, id, step(`s${i}`, { runId: "agent" }));
+      if (!(r.ok && r.decision.allowed)) {
+        refusedAt = i;
+        expect(r.ok && r.decision.reasons).toEqual(["circuit_open"]);
+        expect(r.ok && r.decision.circuit).toMatchObject({
+          scope: "run",
+          key: "agent",
+          state: "open",
+          tripped: ["window_spend"],
+        });
+        break;
+      }
+      await recordUsage(db, usage(id, "agent", `s${i}`));
+      spent++;
+    }
+    expect(refusedAt).toBe(11);
+    expect(spent).toBe(10); // $1.00 of the $100 budget.
+
+    // It stays open for every later step, and says why.
+    const again = await reserveBudget(db, id, step("s99", { runId: "agent" }));
+    expect(again.ok && again.decision.reasons).toEqual(["circuit_open"]);
+    const [row] = await breakerOf(id);
+    expect(row).toMatchObject({
+      scope: "run",
+      scopeKey: "agent",
+      state: "open",
+      mode: "enforce",
+      trips: 1,
+      reasons: ["window_spend"],
+      evidence: {
+        windowSpendUsd: "1.000000",
+        estimateUsd: "0.100000",
+        maxWindowSpendUsd: "1.000000",
+      },
+    });
+    const opened = await db
+      .select()
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.action, "circuit.opened"),
+          eq(auditLog.target, "agent"),
+        ),
+      );
+    expect(opened.filter((e) => e.details?.projectId === id)).toHaveLength(1);
+    expect(opened[0].actorLabel).toBe(BREAKER_ACTOR);
+
+    // Another run, and another customer, carry on.
+    const other = await reserveBudget(db, id, step("o1", { runId: "calm" }));
+    expect(other.ok && other.decision.allowed).toBe(true);
+    const customer = await reserveBudget(
+      db,
+      id,
+      step("o2", { customerId: "cus_ok" }),
+    );
+    expect(customer.ok && customer.decision.allowed).toBe(true);
+
+    // After a restart (a new connection pool), it's still open.
+    const fresh = postgres(url, { max: 1, onnotice: () => {} });
+    try {
+      const r = await reserveBudget(
+        drizzle(fresh),
+        id,
+        step("s100", { runId: "agent" }),
+      );
+      expect(r.ok && r.decision.reasons).toEqual(["circuit_open"]);
+    } finally {
+      await fresh.end();
+    }
+  });
+
+  it("agrees across concurrent instances: trips once, holds no more than allowed", async () => {
+    const id = await project({ breakerMaxWindowRequests: 5 });
+    // Two pools stand for two instances of the app.
+    const second = postgres(url, { max: 10, onnotice: () => {} });
+    try {
+      const results = await Promise.all(
+        Array.from({ length: 30 }, (_, i) =>
+          reserveBudget(i % 2 ? drizzle(second) : db, id, step(`c${i}`, {})),
+        ),
+      );
+      expect(results.filter((r) => r.ok && r.reservation)).toHaveLength(5);
+      const rows = await breakerOf(id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ scope: "project", trips: 1 });
+    } finally {
+      await second.end();
+    }
+  });
+
+  it("lets one probe through after the cooldown, and closes once it's done", async () => {
+    const id = await project({ breakerMaxWindowRequests: 2 });
+    const t0 = new Date(Date.now() - 10 * 60_000);
+    const at = (s: number) => new Date(t0.getTime() + s * 1000);
+    const run = { runId: "probe" };
+    await reserveBudget(db, id, step("p1", run), at(0));
+    await reserveBudget(db, id, step("p2", run), at(1));
+    const tripped = await reserveBudget(db, id, step("p3", run), at(2));
+    expect(tripped.ok && tripped.decision.reasons).toEqual(["circuit_open"]);
+    // Within the cooldown: refused.
+    const early = await reserveBudget(db, id, step("p4", run), at(61));
+    expect(early.ok && early.decision.reasons).toEqual(["circuit_open"]);
+    // After it, one probe goes through...
+    const probe = await reserveBudget(db, id, step("p5", run), at(63));
+    expect(probe.ok && probe.decision.allowed).toBe(true);
+    expect(probe.ok && probe.decision.circuit?.state).toBe("half_open");
+    // ...and nothing else while it's out.
+    const waiting = await reserveBudget(db, id, step("p6", run), at(64));
+    expect(waiting.ok && waiting.decision.reasons).toEqual(["circuit_probing"]);
+    // The probe ends; the next step is within the limits, so it closes.
+    await endReservation(db, {
+      projectId: id,
+      reservationId: "p5",
+      status: "released",
+      now: at(65),
+    });
+    const after = await reserveBudget(db, id, step("p7", run), at(66));
+    expect(after.ok && after.decision.allowed).toBe(true);
+    expect(after.ok && after.decision.circuit?.state).toBe("closed");
+    const closed = await db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, "circuit.closed"));
+    expect(closed.filter((e) => e.details?.projectId === id)).toHaveLength(1);
+  });
+
+  it("only records in monitor mode", async () => {
+    const id = await project({
+      breakerMode: "monitor",
+      breakerMaxStepUsd: "0.50",
+    });
+    const big = await reserveBudget(db, id, step("m1", {}, "0.75"));
+    expect(big.ok && big.decision.allowed).toBe(true);
+    expect(big.ok && big.decision.circuit).toMatchObject({
+      mode: "monitor",
+      state: "open",
+      tripped: ["step_cost"],
+    });
+    expect((await breakerOf(id))[0]).toMatchObject({ mode: "monitor" });
+  });
+
+  it("does nothing while off", async () => {
+    const id = await project({
+      breakerMode: "off",
+      breakerMaxStepUsd: "0.01",
+    });
+    const r = await reserveBudget(db, id, step("f1", {}, "5.00"));
+    expect(r.ok && r.decision.allowed).toBe(true);
+    expect(r.ok && r.decision.circuit).toBeUndefined();
+    expect(await breakerOf(id)).toHaveLength(0);
+  });
+
+  it("is reset by an admin of its organization only, and notified once", async () => {
+    const id = await project({ breakerMaxStepUsd: "0.50" });
+    await reserveBudget(db, id, step("r1", { customerId: "cus_x" }, "1.00"));
+    const [row] = await breakerOf(id);
+
+    // One notification per opening, whatever runs again.
+    const sent: string[] = [];
+    const options = {
+      config: { webhook: { url: "https://hooks.example.com/x" } },
+      fetch: (async (_url: string, init?: RequestInit) => {
+        sent.push(String(init?.body));
+        return new Response("ok");
+      }) as typeof fetch,
+    };
+    const first = await runCircuitAlerts(db, options);
+    expect(
+      first.filter((r) => r.alert.breaker.id === row.id).map((r) => r.outcome),
+    ).toEqual(["sent"]);
+    const body = JSON.parse(
+      sent.find((s) => s.includes(row.id) || s.includes(id))!,
+    );
+    expect(body).toMatchObject({
+      type: "circuit.opened",
+      scope: "customer",
+      scopeKey: "cus_x",
+      reasons: ["step_cost"],
+    });
+    const second = await runCircuitAlerts(db, options);
+    expect(second.filter((r) => r.alert.breaker.id === row.id)).toEqual([]);
+
+    // Listed for its organization, not another.
+    expect((await listBreakers(db, own)).some((b) => b.id === row.id)).toBe(
+      true,
+    );
+    const elsewhere = { organizationId: randomUUID() };
+    expect(
+      (await listBreakers(db, elsewhere)).some((b) => b.id === row.id),
+    ).toBe(false);
+    expect(
+      await resetBreaker(db, { ...admin, ...elsewhere }, elsewhere, row.id),
+    ).toEqual({ ok: false, error: "not_found" });
+
+    const reset = await resetBreaker(db, admin, own, row.id);
+    expect(reset.ok && reset.breaker.state).toBe("closed");
+    const next = await reserveBudget(
+      db,
+      id,
+      step("r2", { customerId: "cus_x" }, "0.10"),
+    );
+    expect(next.ok && next.decision.allowed).toBe(true);
+    expect(await resetBreaker(db, admin, own, row.id)).toEqual({
+      ok: false,
+      error: "not_found",
+    });
+  });
+
+  it("saves its settings, audited, in the admin's organization only", async () => {
+    const id = await project({ breakerMode: "off" });
+    const values = {
+      breakerMode: "monitor" as const,
+      breakerWindowSeconds: 120,
+      breakerMaxWindowSpendUsd: "2.50",
+      breakerMaxWindowRequests: null,
+      breakerMaxStepUsd: null,
+      breakerCooldownSeconds: 900,
+    };
+    const elsewhere = { organizationId: randomUUID() };
+    expect(
+      await saveBreakerSettings(
+        db,
+        { ...admin, ...elsewhere },
+        elsewhere,
+        id,
+        values,
+      ),
+    ).toEqual({ ok: false, error: "not_found" });
+    const saved = await saveBreakerSettings(db, admin, own, id, values);
+    expect(saved.ok && saved.project).toMatchObject(values);
+    const entries = await db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, "project.updated"));
+    const entry = entries.find(
+      (e) =>
+        (e.details as Record<string, { to?: unknown }>)?.breakerMode?.to ===
+          "monitor" &&
+        (e.details as Record<string, { to?: unknown }>)?.breakerWindowSeconds
+          ?.to === 120,
+    );
+    expect(entry).toBeDefined();
+    await db.delete(auditLog).where(eq(auditLog.id, entry!.id));
+  });
+});

@@ -124,7 +124,22 @@ export type DenyReason =
   | "customer_limit"
   | "run_stopped"
   | "run_steps"
-  | "run_duration";
+  | "run_duration"
+  | "circuit_open"
+  | "circuit_probing";
+
+/** The spend circuit breaker's view of a reservation; see circuit-breaker.ts. */
+export interface CircuitCheck {
+  /** The scope it judged: the run, else the customer, else the project. */
+  scope: "project" | "customer" | "run";
+  key: string;
+  mode: "monitor" | "enforce";
+  state: "closed" | "open" | "half_open";
+  /** Why it tripped, when this request tripped it. */
+  tripped: string[];
+  /** When an open breaker lets a probe through. */
+  retryAt: string | null;
+}
 
 /** A run's steps and age against the project's run limits. */
 export interface RunLimitInputs {
@@ -214,6 +229,8 @@ export interface BudgetCheckResult {
    * without a customerId. Never denies without a plan or a limit.
    */
   customer: (CapCheck & { customerId: string; plan: string | null }) | null;
+  /** Only on reservations, when the project's breaker is on. */
+  circuit?: CircuitCheck | null;
 }
 
 /** The answer for a request, given the project's caps and spend. */

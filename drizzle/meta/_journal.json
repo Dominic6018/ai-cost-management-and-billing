@@ -351,6 +351,13 @@
       "when": 1797263231050,
       "tag": "0049_run_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797263917391,
+      "tag": "0050_circuit_breaker",
+      "breakpoints": true
     }
   ]
 }

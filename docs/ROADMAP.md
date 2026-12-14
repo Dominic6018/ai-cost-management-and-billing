@@ -194,7 +194,7 @@ From the [cost control audit](PRODUCT_UPGRADE_AUDIT.md#cost-control-audit-15-dec
 
 - [x] F1: reservations stay correct with unpriced, late and over-estimate usage
 - [x] F2: run limits on steps and duration, with stops that persist
-- [ ] F3: spend circuit breaker per run, customer or project
+- [x] F3: spend circuit breaker per run, customer or project
 - [ ] F4: stored reconciliation runs
 - [ ] F5: late usage after a month is charged
 - [ ] F6: billed versus collected revenue

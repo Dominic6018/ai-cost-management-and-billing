@@ -60,6 +60,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "unit_price.ended": "Ended unit price",
   "run.stopped": "Stopped run",
   "run.resumed": "Resumed run",
+  "circuit.opened": "Circuit breaker opened",
+  "circuit.closed": "Circuit breaker closed",
+  "circuit.reset": "Reset circuit breaker",
 };
 
 const PROJECT_FIELDS = [
@@ -69,6 +72,12 @@ const PROJECT_FIELDS = [
   "runBudgetUsd",
   "runMaxSteps",
   "runMaxSeconds",
+  "breakerMode",
+  "breakerWindowSeconds",
+  "breakerMaxWindowSpendUsd",
+  "breakerMaxWindowRequests",
+  "breakerMaxStepUsd",
+  "breakerCooldownSeconds",
 ] as const satisfies ReadonlyArray<keyof Project>;
 
 export function projectCreatedEntry(project: Project): AuditEntry {
