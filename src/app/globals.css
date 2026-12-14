@@ -89,7 +89,10 @@
   }
 }
 
-:root[data-theme="dark"] {
+/* A dark section on any page, such as the landing page's hero, uses the
+   same values. */
+:root[data-theme="dark"],
+.theme-dark {
   color-scheme: dark;
   --page: #0b1210;
   --card: #111a17;
