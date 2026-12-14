@@ -1,8 +1,63 @@
 # Product upgrade audit
 
+Two audits, newest first. Each claim names the files and the evidence.
+
+## Cost control audit, 15 December 2026
+
+Twelve capabilities a company paying for AI APIs at scale needs, checked against `main` at `812b529`. Status words:
+
+- **Complete**: implemented, enforced where it claims to be, and tested.
+- **Partial**: works, with a material gap.
+- **Defective**: fails under realistic conditions.
+- **Missing**: no meaningful implementation.
+- **Blocked**: needs something this repository can't provide.
+
+"Probe" means a throwaway test run during this audit against real PostgreSQL 17 (not PGlite, which runs one query at a time and can't show locking).
+
+### Coverage matrix
+
+| #   | Capability                    | Status        | Evidence                                                                                                                                                                                                                                                                                                                                                                                         | Gap                                                                                                                                                                                                                                                                                                  |
+| --- | ----------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P0  | Per-customer cost attribution | Complete      | `customerId`, `userId`, `feature`, `runId`, tags on every event (`src/db/schema.ts` `usage_events`), on the API, both clients and OpenTelemetry (`src/lib/otlp.ts`). Customer ids are per organization: every query takes an `OrganizationScope` (`src/db/scope.ts`; `organization-scope.integration.test.ts`). Unattributed usage is its own row on `/breakdown` and `/revenue`, never dropped. | No shared-cost allocation. Deliberate: unknown cost stays visible as unattributed rather than spread by a rule.                                                                                                                                                                                      |
+| P0  | Atomic budget reservation     | **Defective** | Row-locked holds (`src/db/budget-reservations.ts`). Probe: 100 concurrent $2 holds against $10 granted exactly 5. Replays return the same hold; settling twice changes nothing (`endReservation` only moves `held`).                                                                                                                                                                             | **Unpriced usage frees the hold.** Probe: a $9 hold settled by usage of an unpriced model left $0 spent and $0 held, so the budget was free again although the real cost is unknown. Also: a hold whose step outlives its TTL lapses without a trace, and actual cost above the hold isn't recorded. |
+| P0  | Agent run hard cap            | Partial       | `projects.run_budget_usd`, checked on every reserve and check, counting spend and holds (`src/lib/budget-check.ts`).                                                                                                                                                                                                                                                                             | Money only: no cap on steps or run duration, so a loop of cheap failing calls is never stopped. Nothing records that or why a run was stopped.                                                                                                                                                       |
+| P0  | Accurate usage ledger         | Complete      | Integer micro-dollar arithmetic (`src/lib/cost.ts`); replays by `(project, provider, requestId)` (`src/db/usage.ts`); conflicting replays refused and counted (`/ingestion`); one request reported by a client and by OpenTelemetry stored once through `gen_ai.response.id` (docs/OPENTELEMETRY.md); unpriced usage kept and priced once (`src/db/unpriced.ts`).                                | Known limits, documented: a span without a response id can't be matched to a client report; tool charges other than web search aren't recorded; priced usage is never re-costed (a correction is a new price for later usage).                                                                       |
+| P0  | Provider reconciliation       | Partial       | `npm run reconcile` against Anthropic's cost report, OpenAI's costs API and Google's BigQuery export (`src/lib/reconcile.ts`, `src/db/scripts/reconcile.ts`), with a tolerance and unsupported charges listed.                                                                                                                                                                                   | Printed to a terminal only: no stored runs, no history, no schedule, nothing in the dashboard. Provider data is daily and late (Anthropic: "within about 30 minutes", last day "can be incomplete"), which the command doesn't distinguish from a real difference.                                   |
+| P1  | Stripe usage billing          | Partial       | Append-only ledger, monthly charges once per customer and month, credits, draft invoices with idempotency keys, signed webhooks recorded once by event id, status by event time (`src/db/billing-*.ts`, `src/db/stripe-webhooks.ts`). Unpriced usage blocks a month's charge.                                                                                                                    | **Late usage leaks revenue.** Re-running a charged month returns the old entries; usage that arrived after the charge is never billed or flagged. Refunds made in Stripe don't reach the ledger.                                                                                                     |
+| P1  | Gross margin dashboard        | Partial       | `/revenue`: billed revenue against AI API cost per customer and month, labelled "revenue minus AI API cost", with unpriced usage counted (`src/lib/revenue.ts`).                                                                                                                                                                                                                                 | Billed and collected revenue aren't told apart, so an unpaid invoice reads like money received. No flag for customers whose cost passes their revenue.                                                                                                                                               |
+| P1  | Automatic circuit breaker     | **Missing**   | A daily spike rule (`src/lib/spike.ts`: today ≥ 3× the 7-day average and ≥ $1) that sends a notification from a daily cron.                                                                                                                                                                                                                                                                      | Nothing stops spending. Detection is once a day and project-wide; no state, cooldown or reset.                                                                                                                                                                                                       |
+| P1  | Multi-provider pricing        | Complete      | Dated prices with source and check date; cache reads and writes by lifetime, long-context tiers, batch, flex and fast, audio, image, web search, per-unit prices (`src/lib/cost.ts`, `src/db/pricing.ts`, `src/db/unit-pricing.ts`, unit and integration tests). Unknown prices leave usage unpriced, never guessed.                                                                             | Prices were last checked in November; re-checking them is routine maintenance on `/prices`, not a code gap.                                                                                                                                                                                          |
+| P2  | Cost forecasting              | Partial       | Month-end forecast from the 7-day pace with a range from the quietest and busiest day, "not enough data" under 7 days (`src/lib/forecast.ts`).                                                                                                                                                                                                                                                   | Organization and project only; no date when a budget runs out.                                                                                                                                                                                                                                       |
+| P2  | Model routing                 | Missing       | `/savings` estimates model-choice savings, labelled as estimates with no quality claims (`src/lib/savings.ts`).                                                                                                                                                                                                                                                                                  | No routing decisions. Needs an architecture decision first (see the plan): MeterVanta never sees prompts, so it can only advise, not route.                                                                                                                                                          |
+| P2  | Cost per business outcome     | Complete      | Outcomes recorded once by `outcomeId` (`src/db/outcomes.ts`); cost per outcome divides all usage of the same attribution, failed attempts included, by the outcome count, and is "—" with no outcomes (`src/lib/breakdown.ts`).                                                                                                                                                                  | Attribution is by matching customer, feature or run in the same period; there's no configurable window.                                                                                                                                                                                              |
+
+### What other tools get wrong
+
+Checked on 15 December 2026, to avoid repeating known mistakes. Facts are from official documentation; "report" means a user's GitHub issue.
+
+- **Unpriced requests escape budgets elsewhere too.** LiteLLM's reservation docs: "a request LiteLLM cannot price takes no hold" ([docs](https://docs.litellm.ai/docs/proxy/budget_reservation)). Portkey: models without pricing "do not count toward the budget" ([docs](https://portkey.ai/docs/product/ai-gateway/virtual-keys/budget-limits)). This is the same failure as MeterVanta's defect above.
+- **Budgets are bypassed by paths that skip the check.** Reports: LiteLLM pass-through routes ([#10750](https://github.com/BerriAI/litellm/issues/10750)), team keys skipping user budgets ([#12905](https://github.com/BerriAI/litellm/issues/12905)), a $50 budget against $764.78 of spend ([#12977](https://github.com/BerriAI/litellm/issues/12977)). MeterVanta's enforcement boundary has to be stated, not implied.
+- **Circuit breakers in gateways trip on failures, not on spend.** Portkey's breaker counts failed responses ([docs](https://portkey.ai/docs/product/ai-gateway/circuit-breaker)); Helicone's cost limits are rate limits with a 60-second minimum window ([docs](https://docs.helicone.ai/features/advanced-usage/custom-rate-limits)).
+- **Provider bills are daily and late.** OpenAI's costs endpoint supports only daily buckets; Anthropic's report has daily granularity, and data "typically appears within about 30 minutes" with the most recent day possibly incomplete ([docs](https://platform.claude.com/docs/en/api/usage-cost-api)); Google's BigQuery export can backfill for days. Reconciliation must tell "not reported yet" from "different".
+- **Stripe repeats and reorders webhooks** and advises against ordering by `created` ([docs](https://docs.stripe.com/webhooks)). MeterVanta already records each event once; payments are keyed by invoice.
+- **FinOps for AI** recommends cost per successful outcome ([FinOps Foundation](https://www.finops.org/wg/finops-for-ai-overview/)), which `/breakdown` already computes.
+
+### Where enforcement holds
+
+MeterVanta doesn't make provider calls, so it can only stop spending that asks first:
+
+1. **Reported** (API, clients, OpenTelemetry): recorded after the call. Nothing is stopped.
+2. **Checked** (`/api/budget/check`): the app asks and decides. Advisory.
+3. **Reserved** (`/api/budget/reserve`, `reserveBudget()` in the clients): a step proceeds only with a hold. Concurrent steps can't overspend together, within the estimates given.
+4. **Managed execution** (a proxy that holds the provider keys): not built. Without it, a call made with the provider key directly, or by code that doesn't reserve, can't be stopped, and a step that costs more than its estimate overspends by the difference.
+
+Fixes below keep within levels 2 and 3, and record overspend that happens anyway instead of hiding it.
+
+## Product upgrade audit, 10 November 2026
+
 What the repository actually does, checked against the code on 10 November 2026 (`main` at `c8c13d1`, plus the fixes on branch `feat/product-upgrade-phase-a`). Each claim names the files and the evidence. "Verified" means a test or a command run during this audit confirmed it; "unverified" means it was read in code but not exercised here.
 
-## How the audit was run
+### How the audit was run
 
 | Check                | Command                                                        | Result                                                                                                                |
 | -------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -16,7 +71,7 @@ What the repository actually does, checked against the code on 10 November 2026 
 | Integration tests    | `npm run test:integration`                                     | **Not run locally**: this machine has no PostgreSQL or Docker. They run in CI (`database` job) on every pull request. |
 | Cost precision probe | 200,000 random requests compared with exact integer arithmetic | 420 mismatches before the fix, 0 after (see A1)                                                                       |
 
-## Architecture
+### Architecture
 
 ```
 Provider response ──▶ TS / Python client ──┐
@@ -39,7 +94,7 @@ Your code ──────────▶ POST /api/usage ──────�
 - **Data model** (`src/db/schema.ts`): `organizations` → `projects` → `usage_events`, `outcomes`, `api_keys`; `users` (role, organization) → `sessions`; `model_pricing` (dated, per tier, with source and check date); `audit_log`; notification ledgers; `rate_limits`.
 - **Tenant boundary:** every dashboard query takes a required `OrganizationScope` (`src/db/scope.ts`); API keys are bound to one project. Prices are shared across the install and editable only by admins of the default organization (`src/lib/roles.ts`).
 
-## Findings against the brief's hypotheses
+### Findings against the brief's hypotheses
 
 | #   | Hypothesis                                        | Status                  | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | --- | ------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,7 +112,7 @@ Your code ──────────▶ POST /api/usage ──────�
 | E3  | CLI-only onboarding                               | **Confirmed**           | Accounts, organizations and API keys are created with `npm run user`, `org` and `api-key`.                                                                                                                                                                                                                                                                                                                                              |
 | —   | README out of date                                | **Confirmed and fixed** | The status line said Milestone 8 was under way; limitations said per-customer cost was future work. Both rewritten.                                                                                                                                                                                                                                                                                                                     |
 
-## Feature inventory
+### Feature inventory
 
 | Area                                                                                                                                                               | State                                                     | Evidence                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -74,7 +129,7 @@ Your code ──────────▶ POST /api/usage ──────�
 | Roles, audit log, organizations                                                                                                                                    | Verified                                                  | `src/lib/roles.ts`, `src/db/audit.ts`, `src/db/scope.ts`                  |
 | Unpriced usage, reservations, customer billing, credits, Stripe, revenue, profitability, customer portal, onboarding UI, team invitations, per-customer time zones | Missing                                                   | —                                                                         |
 
-## Security and privacy posture
+### Security and privacy posture
 
 - API keys, session tokens and passwords are stored only as hashes (scrypt for passwords). Sign-in and API keys are rate limited.
 - No prompts or responses are stored; `metadata` is free-form JSON chosen by the caller.
@@ -82,7 +137,7 @@ Your code ──────────▶ POST /api/usage ──────�
 - Budget notifications go to one install-wide set of destinations and include project names from every organization.
 - Not reviewed in this audit: dependency vulnerabilities beyond `npm audit` (0 production advisories on 8 November), and performance at high volume (no benchmark has been run).
 
-## Operational risks
+### Operational risks
 
 - Migrations `0025` to `0028` must be applied before deploying this version. `0028` rebuilds a unique index on `usage_events`, which locks writes to that table while it builds; on a large table, run it in a quiet period.
 - Scheduled jobs (`budget-alerts`) need an external scheduler; Vercel deployments don't run them.
