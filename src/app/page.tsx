@@ -4,6 +4,7 @@ import {
   PRODUCT_CATEGORY,
   PRODUCT_NAME,
   PRODUCT_SECONDARY_TAGLINE,
+  PRODUCT_TAGLINE,
   PRODUCT_VERSION,
   REPOSITORY_URL,
 } from "@/lib/product";
@@ -241,8 +242,10 @@ export default function Home() {
               {PRODUCT_CATEGORY} · Open source
             </p>
             <h1 className="lp-display max-w-5xl">
+              {/* Read once as a sentence; the animated words are for the eye. */}
+              <span className="sr-only">{PRODUCT_TAGLINE}</span>
               {HEADLINE.map((line) => (
-                <span key={line.words} className="block">
+                <span key={line.words} className="block" aria-hidden="true">
                   {line.words.split(" ").map((word) => (
                     <span
                       key={word}
