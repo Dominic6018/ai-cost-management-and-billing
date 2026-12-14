@@ -1,0 +1,222 @@
+[
+  {
+    "from": 12,
+    "to": 98,
+    "text": "Your AI agency is growing."
+  },
+  {
+    "from": 102,
+    "to": 202,
+    "text": "More clients, more automation, more revenue."
+  },
+  {
+    "from": 206,
+    "to": 318,
+    "text": "But what if your busiest customer is"
+  },
+  {
+    "from": 322,
+    "to": 434,
+    "text": "actually costing you more than they pay?"
+  },
+  {
+    "from": 462,
+    "to": 554,
+    "text": "Three clients, a thousand dollars a month each."
+  },
+  {
+    "from": 558,
+    "to": 631,
+    "text": "But one of them uses thirteen"
+  },
+  {
+    "from": 635,
+    "to": 708,
+    "text": "hundred and fifty dollars of AI."
+  },
+  {
+    "from": 712,
+    "to": 813,
+    "text": "That's a loss of three hundred and fifty dollars,"
+  },
+  {
+    "from": 817,
+    "to": 871,
+    "text": "before salaries or support."
+  },
+  {
+    "from": 875,
+    "to": 967,
+    "text": "Your provider invoices tell you what you spent."
+  },
+  {
+    "from": 971,
+    "to": 1034,
+    "text": "Not which customer spent it."
+  },
+  {
+    "from": 1062,
+    "to": 1180,
+    "text": "Then an agent gets stuck retrying a failed task."
+  },
+  {
+    "from": 1184,
+    "to": 1324,
+    "text": "Calls multiply, costs climb, and the customer still gets no result."
+  },
+  {
+    "from": 1328,
+    "to": 1457,
+    "text": "Agents can use several times the tokens of a chat."
+  },
+  {
+    "from": 1461,
+    "to": 1556,
+    "text": "By the time a spending alert arrives,"
+  },
+  {
+    "from": 1560,
+    "to": 1634,
+    "text": "the money is already spent."
+  },
+  {
+    "from": 1662,
+    "to": 1802,
+    "text": "MeterVanta brings AI costs, spending controls and customer billing together,"
+  },
+  {
+    "from": 1806,
+    "to": 1934,
+    "text": "so you can see the money, and steer it."
+  },
+  {
+    "from": 1962,
+    "to": 2091,
+    "text": "MeterVanta prices every request and ties it to the customer,"
+  },
+  {
+    "from": 2095,
+    "to": 2168,
+    "text": "agent and feature behind it."
+  },
+  {
+    "from": 2172,
+    "to": 2279,
+    "text": "Now you can see which accounts earn money,"
+  },
+  {
+    "from": 2283,
+    "to": 2412,
+    "text": "which ones lose it, and where the cost comes from."
+  },
+  {
+    "from": 2416,
+    "to": 2512,
+    "text": "Customer C's inbox triage agent cost more"
+  },
+  {
+    "from": 2516,
+    "to": 2600,
+    "text": "than the account paid last month."
+  },
+  {
+    "from": 2604,
+    "to": 2744,
+    "text": "That's what you need to fix the price, or the workflow."
+  },
+  {
+    "from": 2772,
+    "to": 2918,
+    "text": "MeterVanta can hold budget before a supported step runs."
+  },
+  {
+    "from": 2922,
+    "to": 3067,
+    "text": "Ten requests arrive at once with ten dollars left."
+  },
+  {
+    "from": 3071,
+    "to": 3244,
+    "text": "Five are allowed, five are refused: never more than the budget."
+  },
+  {
+    "from": 3248,
+    "to": 3353,
+    "text": "And when an agent starts looping,"
+  },
+  {
+    "from": 3357,
+    "to": 3475,
+    "text": "the circuit breaker refuses its new requests,"
+  },
+  {
+    "from": 3479,
+    "to": 3584,
+    "text": "while your other customers keep working."
+  },
+  {
+    "from": 3612,
+    "to": 3736,
+    "text": "Usage from OpenAI, Anthropic and Google lands in one record."
+  },
+  {
+    "from": 3740,
+    "to": 3864,
+    "text": "A usage report sent twice is counted once, not twice."
+  },
+  {
+    "from": 3868,
+    "to": 3950,
+    "text": "Compare it with the provider's bill,"
+  },
+  {
+    "from": 3954,
+    "to": 4056,
+    "text": "and a seven-dollar gap stands out to investigate."
+  },
+  {
+    "from": 4060,
+    "to": 4195,
+    "text": "At month end, each customer is charged from the same records,"
+  },
+  {
+    "from": 4199,
+    "to": 4334,
+    "text": "with draft invoices in Stripe for you to review and send."
+  },
+  {
+    "from": 4362,
+    "to": 4480,
+    "text": "See which customer will run through its"
+  },
+  {
+    "from": 4484,
+    "to": 4589,
+    "text": "limit before the month is out."
+  },
+  {
+    "from": 4593,
+    "to": 4725,
+    "text": "And measure what each completed task really costs:"
+  },
+  {
+    "from": 4729,
+    "to": 4888,
+    "text": "ten cents for one customer, a dollar sixty-five for another."
+  },
+  {
+    "from": 4892,
+    "to": 5024,
+    "text": "Spending more on AI doesn't mean delivering more."
+  },
+  {
+    "from": 5052,
+    "to": 5223,
+    "text": "Know what AI costs your business. Control what you spend."
+  },
+  {
+    "from": 5227,
+    "to": 5384,
+    "text": "Bill what you're owed. Protect your margins, with MeterVanta."
+  }
+]
