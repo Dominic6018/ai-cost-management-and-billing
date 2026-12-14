@@ -102,7 +102,7 @@ export default function Home() {
               className="btn btn-primary cta-glow px-4 py-2"
               data-testid="sign-up-cta"
             >
-              Get started free
+              Get started for free
             </Link>
           )}
           <Link

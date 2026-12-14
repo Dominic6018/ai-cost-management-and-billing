@@ -54,7 +54,7 @@ export default async function LoginPage({
           <p className="text-secondary">
             New here?{" "}
             <Link href="/signup" className="text-foreground underline">
-              Create an account
+              Get started for free
             </Link>
           </p>
         ) : (
