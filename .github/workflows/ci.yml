@@ -577,12 +577,20 @@ jobs:
           if npm run --silent reconcile -- --provider google --from "$TODAY" 2> google-err.log; then exit 1; fi
           grep -q 'report-file' google-err.log
           npm run --silent reconcile -- --provider anthropic --from "$TODAY" --report-file cost-report.json | tee reconcile.log
-          # Haiku matches exactly; Sonnet is $0.0003 under (below a cent, not
-          # flagged); Opus was billed but never recorded (flagged). Web search
-          # matches in total, apart from tokens; code execution isn't tracked.
+          # Haiku matches exactly; Sonnet is $0.0003 under. Opus was billed but
+          # never recorded: today is still being reported, so it's pending,
+          # not flagged, and the run is saved as pending. Web search matches
+          # in total, apart from tokens; code execution isn't tracked.
           grep -E 'claude-haiku-5-5.*\$0\.083750.*\$0\.083750.*\$0\.000000' reconcile.log
           grep -E 'claude-sonnet-5-5.*\$0\.030000.*\$0\.029700.*-\$0\.000300' reconcile.log | grep -v CHECK
-          grep -E 'claude-opus-5-5.*\$2\.500000.*\$0\.000000.*-\$2\.500000.*CHECK' reconcile.log
+          grep -E 'claude-opus-5-5.*\$2\.500000.*\$0\.000000.*-\$2\.500000.*pending' reconcile.log
+          grep -qxF '0 of 3 day/model row(s) differ by more than 2% (and at least $0.01).' reconcile.log
+          grep -qF 'Saved as pending (5 line(s))' reconcile.log
+          # A second run of the same period replaces the first
+          npm run --silent reconcile -- --provider anthropic --from "$TODAY" --report-file cost-report.json > /dev/null
+          test "$(psql "$DATABASE_URL" -Atc "select count(*) from reconciliation_runs where provider = 'anthropic' and period_from = '$TODAY'")" = 1
+          npm run --silent reconcile -- --provider anthropic --from "$TODAY" --report-file cost-report.json --dry-run > dry-run.log
+          grep -qxF 'Not saved (--dry-run).' dry-run.log
           grep -qxF 'Web search: billed $0.030000, recorded $0.030000, diff $0.000000' reconcile.log
           grep -qF 'Billed but not tracked (code_execution): $0.100000' reconcile.log
           # Without a report file it needs an Admin API key, and says so
@@ -601,10 +609,10 @@ jobs:
           npm run --silent reconcile -- --provider openai --from "$TODAY" --report-file openai-costs.json | tee openai-reconcile.log
           grep -E 'all models.*\$0\.006000.*\$0\.006000.*\$0\.000000' openai-reconcile.log | grep -v CHECK
           grep -qF 'gpt-4.1, output' openai-reconcile.log
-          # An untracked charge (images) makes the day differ, and it's flagged
+          # An untracked charge (images) makes the day differ: pending today
           openai_costs "$(ITEM 0.002 'gpt-4.1, input'),$(ITEM 0.004 'gpt-4.1, output'),$(ITEM 0.04 'Image models')"
           npm run --silent reconcile -- --provider openai --from "$TODAY" --report-file openai-costs.json | tee openai-reconcile.log
-          grep -E 'all models.*\$0\.046000.*\$0\.006000.*-\$0\.040000.*CHECK' openai-reconcile.log
+          grep -E 'all models.*\$0\.046000.*\$0\.006000.*-\$0\.040000.*pending' openai-reconcile.log
           if npm run --silent reconcile -- --provider openai --from "$TODAY" 2> reconcile-err.log; then exit 1; fi
           grep -q OPENAI_ADMIN_KEY reconcile-err.log
 

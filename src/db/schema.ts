@@ -21,6 +21,12 @@ import type {
   BreakerScope,
   BreakerState,
 } from "@/lib/circuit-breaker";
+import type {
+  LineKind,
+  LineStatus,
+  ReconciledProvider,
+  RunStatus,
+} from "@/lib/reconcile";
 
 export const providerEnum = pgEnum("provider", [
   "openai",
@@ -1096,6 +1102,89 @@ export const circuitBreakers = pgTable(
 );
 
 export type CircuitBreaker = typeof circuitBreakers.$inferSelect;
+
+/**
+ * A comparison of recorded cost with a provider's bill for a period of
+ * UTC days, across the whole install (provider accounts aren't per
+ * organization). Running the same provider and period again replaces the
+ * run and its lines, so history holds one result per period.
+ */
+export const reconciliationRuns = pgTable(
+  "reconciliation_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    provider: text("provider").$type<ReconciledProvider>().notNull(),
+    // First day, and the day after the last (exclusive), UTC.
+    periodFrom: date("period_from", { mode: "string" }).notNull(),
+    periodTo: date("period_to", { mode: "string" }).notNull(),
+    tolerancePercent: numeric("tolerance_percent", {
+      precision: 6,
+      scale: 2,
+    }).notNull(),
+    status: text("status").$type<RunStatus>().notNull(),
+    // Token and web search totals; other costs are on their lines only.
+    billedUsd: numeric("billed_usd", { precision: 14, scale: 6 }).notNull(),
+    recordedUsd: numeric("recorded_usd", { precision: 14, scale: 6 }).notNull(),
+    // Billed costs the tracker doesn't record, such as code execution.
+    unsupportedUsd: numeric("unsupported_usd", {
+      precision: 14,
+      scale: 6,
+    }).notNull(),
+    // Where the bill came from: the provider's API or a saved report.
+    source: text("source").$type<"api" | "file">().notNull(),
+    ranAt: timestamp("ran_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("reconciliation_runs_period_idx").on(
+      t.provider,
+      t.periodFrom,
+      t.periodTo,
+    ),
+    index("reconciliation_runs_ran_at_idx").on(t.ranAt),
+    check(
+      "reconciliation_runs_valid",
+      sql`${t.provider} in ('anthropic', 'openai', 'google')
+        and ${t.status} in ('matched', 'different', 'pending')
+        and ${t.source} in ('api', 'file')
+        and ${t.periodTo} > ${t.periodFrom}
+        and ${t.tolerancePercent} >= 0`,
+    ),
+  ],
+);
+
+export type ReconciliationRun = typeof reconciliationRuns.$inferSelect;
+
+/** One day and model, web search, or other cost of a reconciliation. */
+export const reconciliationLines = pgTable(
+  "reconciliation_lines",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    runId: uuid("run_id")
+      .notNull()
+      .references(() => reconciliationRuns.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<LineKind>().notNull(),
+    // Null for web search and other costs, compared over the whole period.
+    day: date("day", { mode: "string" }),
+    model: text("model").notNull(),
+    billedUsd: numeric("billed_usd", { precision: 14, scale: 6 }).notNull(),
+    recordedUsd: numeric("recorded_usd", { precision: 14, scale: 6 }).notNull(),
+    // Recorded minus billed: negative means the tracker under-counts.
+    diffUsd: numeric("diff_usd", { precision: 14, scale: 6 }).notNull(),
+    status: text("status").$type<LineStatus>().notNull(),
+  },
+  (t) => [
+    index("reconciliation_lines_run_idx").on(t.runId),
+    check(
+      "reconciliation_lines_valid",
+      sql`${t.kind} in ('tokens', 'web_search', 'other')
+        and ${t.status} in ('matched', 'different', 'pending', 'unsupported')
+        and (${t.day} is null) = (${t.kind} <> 'tokens')
+        and ${t.diffUsd} = ${t.recordedUsd} - ${t.billedUsd}`,
+    ),
+  ],
+);
+
+export type ReconciliationLine = typeof reconciliationLines.$inferSelect;
 
 export const ALERT_CHANNELS = ["webhook", "slack", "email"] as const;
 export type AlertChannel = (typeof ALERT_CHANNELS)[number];

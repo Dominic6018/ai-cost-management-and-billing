@@ -136,7 +136,7 @@ Every price change records its source URL, the day it was checked and who made i
 
 ## 7. Reconciling with provider bills
 
-Stored costs are computed from reported tokens and stored prices, so they can drift from the bill: a request wasn't reported, a price changed upstream without a new row here, or another app shares the provider account. `npm run reconcile` compares them, per UTC day, and only reads:
+Stored costs are computed from reported tokens and stored prices, so they can drift from the bill: a request wasn't reported, a price changed upstream without a new row here, or another app shares the provider account. `npm run reconcile` compares them, per UTC day, and saves the result for the dashboard's Provider bills page without changing usage:
 
 | Provider  | Bill read from                                             | Compared                   |
 | --------- | ---------------------------------------------------------- | -------------------------- |
@@ -149,6 +149,8 @@ OpenAI's costs and Google's export don't name models in a way the tracker can ma
 - **Recorded:** the priced usage for that provider across every project, token cost and web search cost apart. Unpriced usage has no cost to compare, so run `npm run reprice` first.
 - **Billed:** token costs line up with recorded costs. Anthropic bills web search per day without a model, so it's compared in total across the range. Billed costs the tracker doesn't record, such as code execution, are listed separately rather than counted as a difference.
 - **Flagged:** a row is flagged when recorded and billed differ by more than 2% of the billed amount (`--tolerance`) **and** by at least one cent, since bills are in rounded units. The difference is recorded minus billed, so a negative one means the tracker under-counts.
+- **Pending:** providers finish reporting a day late, so a day is final only 24 hours after it ends (Anthropic, OpenAI) or 72 hours (Google). Until then a gap is marked pending, not different.
+- **Stored once per period:** running the same provider and period again replaces the stored run and its lines.
 - Anthropic's cost report is in cents with fractions; it's converted to micro-dollars exactly, rounding half away from zero.
 
 The command and its options are in [Reconciling with provider bills](REFERENCE.md#reconciling-with-provider-bills).

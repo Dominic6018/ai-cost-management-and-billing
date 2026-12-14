@@ -21,11 +21,17 @@ const ALLOWED_ROLES = {
   // What customers are billed: customers, plans, charges and credit.
   // Everyone can read it; changing it moves money, so only admins do.
   "billing:manage": ["admin"],
+  // Provider bills cover the whole install, so like prices they are for
+  // the install's owners only.
+  "reconciliation:read": ["admin"],
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Permission = keyof typeof ALLOWED_ROLES;
 
-const INSTALL_WIDE: ReadonlySet<Permission> = new Set(["prices:manage"]);
+const INSTALL_WIDE: ReadonlySet<Permission> = new Set([
+  "prices:manage",
+  "reconciliation:read",
+]);
 
 export function can(
   user: { role: UserRole; organizationId: string },

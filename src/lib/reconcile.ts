@@ -216,3 +216,114 @@ export function formatMicros(micros: bigint): string {
   const fraction = (abs % 1_000_000n).toString().padStart(6, "0");
   return `${sign}$${whole}.${fraction}`;
 }
+
+/** Providers whose bills can be reconciled. */
+export const RECONCILED_PROVIDERS = ["anthropic", "openai", "google"] as const;
+export type ReconciledProvider = (typeof RECONCILED_PROVIDERS)[number];
+
+/**
+ * Hours after a UTC day ends before a provider's figures for it are
+ * treated as final. Anthropic's cost report fills in within about 30
+ * minutes but its latest day can be incomplete; OpenAI's costs are daily
+ * buckets that fill in during the following day; Google's BigQuery export
+ * backfills for several days. Until then a gap is "pending", not a
+ * difference.
+ */
+export const SETTLE_HOURS: Record<ReconciledProvider, number> = {
+  anthropic: 24,
+  openai: 24,
+  google: 72,
+};
+
+export const LINE_STATUSES = [
+  "matched",
+  "different",
+  "pending",
+  "unsupported",
+] as const;
+export type LineStatus = (typeof LINE_STATUSES)[number];
+export const RUN_STATUSES = ["matched", "different", "pending"] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+export const LINE_KINDS = ["tokens", "web_search", "other"] as const;
+export type LineKind = (typeof LINE_KINDS)[number];
+
+/** One line of a stored reconciliation. */
+export interface ReconcileLine {
+  kind: LineKind;
+  /** UTC day; null for web search and other costs, compared over the run. */
+  day: string | null;
+  /** The model, or the cost type for other costs. */
+  model: string;
+  billedMicros: bigint;
+  recordedMicros: bigint;
+  diffMicros: bigint;
+  status: LineStatus;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Whether the provider may still be reporting `day` (YYYY-MM-DD) at `now`. */
+export function isPendingDay(
+  provider: ReconciledProvider,
+  day: string,
+  now: Date,
+): boolean {
+  const dayEnd = Date.parse(`${day}T00:00:00Z`) + 24 * HOUR_MS;
+  return now.getTime() < dayEnd + SETTLE_HOURS[provider] * HOUR_MS;
+}
+
+/**
+ * Turns a report into the lines to store and an overall status. A line
+ * for a day the provider may still be reporting is "pending" whatever its
+ * difference; web search, compared over the whole period, is pending if
+ * the period's last day is. Costs the tracker doesn't record are
+ * "unsupported". The run is "different" if any settled line is beyond the
+ * tolerance, else "pending" if any line is pending, else "matched".
+ */
+export function reconciliationLines(
+  report: ReconcileReport,
+  provider: ReconciledProvider,
+  lastDay: string,
+  now: Date,
+): { lines: ReconcileLine[]; status: RunStatus } {
+  const settled = (flagged: boolean, pending: boolean): LineStatus =>
+    pending ? "pending" : flagged ? "different" : "matched";
+  const lines: ReconcileLine[] = report.rows.map((row) => ({
+    kind: "tokens",
+    day: row.day,
+    model: row.model,
+    billedMicros: row.billedMicros,
+    recordedMicros: row.recordedMicros,
+    diffMicros: row.diffMicros,
+    status: settled(row.flagged, isPendingDay(provider, row.day, now)),
+  }));
+  const { webSearch } = report;
+  if (webSearch.billedMicros !== 0n || webSearch.recordedMicros !== 0n) {
+    lines.push({
+      kind: "web_search",
+      day: null,
+      model: "(web search)",
+      billedMicros: webSearch.billedMicros,
+      recordedMicros: webSearch.recordedMicros,
+      diffMicros: webSearch.diffMicros,
+      status: settled(webSearch.flagged, isPendingDay(provider, lastDay, now)),
+    });
+  }
+  for (const other of report.otherCosts) {
+    lines.push({
+      kind: "other",
+      day: null,
+      model: other.costType,
+      billedMicros: other.micros,
+      recordedMicros: 0n,
+      diffMicros: -other.micros,
+      status: "unsupported",
+    });
+  }
+  const status: RunStatus = lines.some((l) => l.status === "different")
+    ? "different"
+    : lines.some((l) => l.status === "pending")
+      ? "pending"
+      : "matched";
+  return { lines, status };
+}
