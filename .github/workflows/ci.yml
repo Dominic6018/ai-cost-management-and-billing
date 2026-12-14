@@ -805,6 +805,8 @@ jobs:
           # billed, $30 of usage; applied credit isn't less revenue.
           npm run --silent billing -- revenue --month "$LAST" | tee revenue.log
           grep -qxF "$C2  revenue \$66.000000  AI API cost \$30.000000  revenue minus AI API cost \$36.000000 (54.5% of revenue)" revenue.log
+          # Billed isn't collected: none of it is on a paid invoice yet
+          grep -A1 -xF "$C2  revenue \$66.000000  AI API cost \$30.000000  revenue minus AI API cost \$36.000000 (54.5% of revenue)" revenue.log | grep -qxF "    collected \$0.000000  outstanding \$66.000000"
           # A true-up counts in the month it bills: $49 + $17 + $5
           grep -qxF "$C3  revenue \$71.000000  AI API cost \$34.000000  revenue minus AI API cost \$37.000000 (52.1% of revenue)" revenue.log
           if grep -qi 'profit' revenue.log; then exit 1; fi

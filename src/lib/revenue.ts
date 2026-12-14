@@ -2,7 +2,9 @@
  * Revenue against AI API cost, per customer and month. Revenue is what
  * the billing ledger billed; cost is what the customer's usage cost at
  * provider prices. Their difference is "revenue minus AI API cost": it
- * leaves out every other cost, so it's never called profit.
+ * leaves out every other cost, so it's never called profit. Collected is
+ * the part of that revenue on invoices Stripe says were paid: billed isn't
+ * money received.
  */
 
 export interface RevenueInput {
@@ -11,6 +13,8 @@ export interface RevenueInput {
   /** The billing customer's name; null if they aren't one. */
   name: string | null;
   revenueMicros: bigint;
+  /** Of that revenue, what's on invoices paid in Stripe (live mode). */
+  collectedMicros: bigint;
   costMicros: bigint;
   /** Requests whose cost isn't known yet, so `costMicros` is short. */
   unpriced: number;
@@ -19,6 +23,13 @@ export interface RevenueInput {
 export interface RevenueRow extends RevenueInput {
   /** Revenue minus AI API cost. */
   differenceMicros: bigint;
+  /** Revenue not yet collected: unpaid, or not yet invoiced. */
+  outstandingMicros: bigint;
+  /**
+   * A customer whose usage cost more than they were billed. Usage with no
+   * customer isn't flagged: there's no one to bill.
+   */
+  costsMoreThanRevenue: boolean;
   /**
    * The difference as a share of revenue, in tenths of a percent rounded
    * toward zero (412 = 41.2%); null without revenue, where it's undefined.
@@ -28,16 +39,20 @@ export interface RevenueRow extends RevenueInput {
 
 export interface RevenueReport {
   rows: RevenueRow[];
-  total: Omit<RevenueRow, "customerId" | "name">;
+  total: Omit<RevenueRow, "customerId" | "name" | "costsMoreThanRevenue">;
+  /** How many customers cost more than they were billed. */
+  flagged: number;
 }
 
 function row<T extends Omit<RevenueInput, "customerId" | "name">>(
   input: T,
-): T & Pick<RevenueRow, "differenceMicros" | "sharePermille"> {
+): T &
+  Pick<RevenueRow, "differenceMicros" | "sharePermille" | "outstandingMicros"> {
   const differenceMicros = input.revenueMicros - input.costMicros;
   return {
     ...input,
     differenceMicros,
+    outstandingMicros: input.revenueMicros - input.collectedMicros,
     sharePermille:
       input.revenueMicros > 0n
         ? Number((differenceMicros * 1000n) / input.revenueMicros)
@@ -51,7 +66,11 @@ function row<T extends Omit<RevenueInput, "customerId" | "name">>(
  */
 export function revenueReport(inputs: RevenueInput[]): RevenueReport {
   const rows = inputs
-    .map((input) => row(input))
+    .map((input) => ({
+      ...row(input),
+      costsMoreThanRevenue:
+        input.customerId !== null && input.costMicros > input.revenueMicros,
+    }))
     .sort((a, b) => {
       if ((a.customerId === null) !== (b.customerId === null)) {
         return a.customerId === null ? 1 : -1;
@@ -66,8 +85,10 @@ export function revenueReport(inputs: RevenueInput[]): RevenueReport {
     inputs.reduce((total, r) => total + pick(r), 0n);
   return {
     rows,
+    flagged: rows.filter((r) => r.costsMoreThanRevenue).length,
     total: row({
       revenueMicros: sum((r) => r.revenueMicros),
+      collectedMicros: sum((r) => r.collectedMicros),
       costMicros: sum((r) => r.costMicros),
       unpriced: inputs.reduce((total, r) => total + r.unpriced, 0),
     }),

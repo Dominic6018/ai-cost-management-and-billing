@@ -364,7 +364,7 @@ Tokens are repriced by kind at each model's standard rates, without long-prompt 
   <img alt="Revenue and AI API cost for October 2026 in the billing demo: each customer's revenue, AI API cost, revenue minus AI API cost and its share of revenue" src="screenshots/revenue-light.png">
 </picture>
 
-`/revenue` shows, for a UTC month, each customer's revenue from the [billing ledger](BILLING.md), the AI API cost of their usage, and **revenue minus AI API cost**, with its share of revenue. That difference leaves out every other cost, so it's never called profit. Customers whose usage wasn't billed, and usage with no customer, are listed too, and unpriced usage is flagged. See [Revenue and AI API cost](BILLING.md#revenue-and-ai-api-cost).
+`/revenue` shows, for a UTC month, each customer's revenue from the [billing ledger](BILLING.md), how much of it was **collected** (on invoices paid in Stripe, live mode) and how much is **outstanding**, the AI API cost of their usage, and **revenue minus AI API cost**, with its share of revenue. Customers whose usage cost more than they were billed are flagged. That difference leaves out every other cost, so it's never called profit. Customers whose usage wasn't billed, and usage with no customer, are listed too, and unpriced usage is flagged. See [Revenue and AI API cost](BILLING.md#revenue-and-ai-api-cost).
 
 ### Single sign-on
 

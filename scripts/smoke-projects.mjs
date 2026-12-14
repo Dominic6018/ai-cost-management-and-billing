@@ -659,6 +659,10 @@ step("revenue against AI API cost, never called profit");
   assert.equal(result.status, 200);
   const text = result.html.replace(/<!-- -->/g, "");
   assert.ok(text.includes("Revenue minus AI API cost"), "the column is named");
+  assert.match(text, /Billed isn(?:'|&#x27;|&apos;)t\s+money received/);
+  for (const column of [">Collected<", ">Outstanding<"]) {
+    assert.ok(text.includes(column), `the ${column} column is shown`);
+  }
   // "Profit" appears only to say the figure isn't profit (the page's
   // text is in the HTML twice: the markup and the render data).
   const saysNotProfit = /isn(?:'|&#x27;|&apos;)t profit/gi;
