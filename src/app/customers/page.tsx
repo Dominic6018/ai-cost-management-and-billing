@@ -4,6 +4,7 @@ import { DashboardShell } from "../dashboard-shell";
 import { db } from "@/db";
 import { listBillingCustomers } from "@/db/billing";
 import { listBillingPlans, plansByCustomer } from "@/db/billing-plans";
+import { getCustomerForecastInputs } from "@/db/customer-forecast";
 import { organizationScope } from "@/db/scope";
 import { requireUser } from "@/lib/auth";
 import { monthStart } from "@/lib/billing";
@@ -17,6 +18,7 @@ import {
 } from "./actions";
 import { CustomerForm } from "./customer-form";
 import { CustomerEmailForm } from "./email-form";
+import { CustomerForecasts } from "./forecasts";
 import { CustomerPlanForm } from "./plan-form";
 
 export const metadata: Metadata = {
@@ -31,7 +33,7 @@ export default async function CustomersPage() {
   const scope = organizationScope(user);
   const canManage = can(user, "billing:manage");
   const now = new Date();
-  const [customers, plans, allPlans] = await Promise.all([
+  const [customers, plans, allPlans, forecasts] = await Promise.all([
     listBillingCustomers(db, scope),
     plansByCustomer(
       db,
@@ -39,7 +41,14 @@ export default async function CustomersPage() {
       monthStart(now),
     ),
     listBillingPlans(db, scope, monthStart(now)),
+    getCustomerForecastInputs(db, { organizationId: user.organizationId }, now),
   ]);
+  const names = new Map(
+    customers.map(({ customer }) => [
+      customer.externalId,
+      { name: customer.name, id: customer.id },
+    ]),
+  );
   const planOptions = allPlans.map(({ plan }) => ({
     slug: plan.slug,
     name: plan.name,
@@ -164,6 +173,7 @@ export default async function CustomersPage() {
           </table>
         </div>
       )}
+      <CustomerForecasts inputs={forecasts} names={names} now={now} />
     </DashboardShell>
   );
 }
