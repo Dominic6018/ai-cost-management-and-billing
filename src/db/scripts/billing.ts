@@ -498,10 +498,30 @@ async function main() {
       console.log(
         `${monthLabel(reportMonth)}${reportMonth >= thisMonth ? " (so far)" : ""}`,
       );
+      const paid = (r: {
+        revenueMicros: bigint;
+        collectedMicros: bigint;
+        outstandingMicros: bigint;
+      }) =>
+        r.revenueMicros === 0n
+          ? []
+          : [
+              `    collected ${formatEntryUsd(r.collectedMicros)}  outstanding ${formatEntryUsd(r.outstandingMicros)}`,
+            ];
       for (const row of report.rows) {
-        console.log(line(row.customerId ?? "(no customer)", row));
+        console.log(
+          line(row.customerId ?? "(no customer)", row) +
+            (row.costsMoreThanRevenue ? "  COSTS MORE THAN BILLED" : ""),
+        );
+        for (const text of paid(row)) console.log(text);
       }
       console.log(line("Total", report.total));
+      for (const text of paid(report.total)) console.log(text);
+      if (report.flagged > 0) {
+        console.log(
+          `${report.flagged} customer(s) cost more in AI API usage than they were billed.`,
+        );
+      }
     } else if (command === "stripe-invoice") {
       const client = createStripeClient(stripeConfig!);
       const targets =

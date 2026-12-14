@@ -74,7 +74,10 @@ export default async function RevenuePage({
         revenue minus AI API cost only: hosting, staff and every other cost are
         left out, so it isn&apos;t profit. Revenue counts the month&apos;s plan
         fees and usage charges, and adjustments made during it; applied credit
-        is a way of paying, so it doesn&apos;t reduce revenue. Months are UTC.
+        is a way of paying, so it doesn&apos;t reduce revenue. Billed isn&apos;t
+        money received: collected is the part on invoices paid in Stripe (live
+        mode), and outstanding is the rest, unpaid or not yet invoiced. Months
+        are UTC.
       </p>
 
       <nav className="flex items-center gap-4 text-sm" aria-label="Month">
@@ -109,6 +112,13 @@ export default async function RevenuePage({
         </p>
       )}
 
+      {report.flagged > 0 && (
+        <p className="banner-danger px-4 py-3 text-sm" data-testid="cost-flag">
+          {report.flagged} customer(s) cost more in AI API usage than they were
+          billed for {monthLabel(month)}. Check their plan, its included usage
+          and multiplier, or usage that has no billing customer.
+        </p>
+      )}
       {report.rows.length === 0 ? (
         <p className="text-secondary">
           Nothing billed or used in {monthLabel(month)}.
@@ -123,6 +133,20 @@ export default async function RevenuePage({
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">
                   Revenue
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-right font-medium"
+                  title="Revenue on invoices paid in Stripe (live mode)"
+                >
+                  Collected
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-right font-medium"
+                  title="Revenue not yet collected: unpaid, or not yet invoiced"
+                >
+                  Outstanding
                 </th>
                 <th scope="col" className="px-4 py-3 text-right font-medium">
                   AI API cost
@@ -162,9 +186,20 @@ export default async function RevenuePage({
                         {row.unpriced} unpriced
                       </span>
                     )}
+                    {row.costsMoreThanRevenue && (
+                      <span className="badge badge-danger ml-2">
+                        Costs more than billed
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     <Amount micros={row.revenueMicros} />
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    <Amount micros={row.collectedMicros} />
+                  </td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    <Amount micros={row.outstandingMicros} />
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     <Amount micros={row.costMicros} />
@@ -189,6 +224,12 @@ export default async function RevenuePage({
                 <td className="px-4 py-3">Total</td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   <Amount micros={total.revenueMicros} />
+                </td>
+                <td className="px-4 py-3 text-right tabular-nums">
+                  <Amount micros={total.collectedMicros} />
+                </td>
+                <td className="px-4 py-3 text-right tabular-nums">
+                  <Amount micros={total.outstandingMicros} />
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   <Amount micros={total.costMicros} />

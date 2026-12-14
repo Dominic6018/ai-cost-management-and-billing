@@ -5,6 +5,8 @@ import type { RevenueInput } from "@/lib/revenue";
 import {
   billingCustomers,
   billingLedgerEntries,
+  billingStripeInvoiceEvents,
+  billingStripeInvoiceItems,
   projects,
   usageEvents,
 } from "./schema";
@@ -18,7 +20,9 @@ type Database = Pick<PgDatabase<PgQueryResultHKT>, "select">;
  * Revenue is what the ledger billed for the month: its plan fees and
  * usage charges, and adjustments and reversals made during it. Applied
  * credit is how a bill was paid, not less revenue, so it's left out.
- * Cost is the customer's usage that month across the organization's
+ * Collected is the part of that revenue whose entries are on a live-mode
+ * Stripe invoice that was paid; test-mode payments aren't money, as on
+ * the ledger. Cost is the customer's usage that month across the organization's
  * projects, with usage attributed to no customer as its own row.
  * Customers with neither are left out.
  */
@@ -30,6 +34,25 @@ export async function getRevenueInputs(
   const from = new Date(`${month}T00:00:00Z`);
   const to = new Date(`${nextMonth(month)}T00:00:00Z`);
 
+  const billedInMonth = and(
+    eq(billingLedgerEntries.organizationId, scope.organizationId),
+    ne(billingLedgerEntries.kind, "credit_applied"),
+    or(
+      and(
+        inArray(billingLedgerEntries.kind, [
+          "plan_fee",
+          "usage_charge",
+          "usage_true_up",
+        ]),
+        eq(billingLedgerEntries.period, month),
+      ),
+      and(
+        inArray(billingLedgerEntries.kind, ["adjustment", "reversal"]),
+        gte(billingLedgerEntries.createdAt, from),
+        lt(billingLedgerEntries.createdAt, to),
+      ),
+    ),
+  );
   const billed = await db
     .select({
       customerId: billingCustomers.externalId,
@@ -40,29 +63,34 @@ export async function getRevenueInputs(
       billingCustomers,
       eq(billingCustomers.id, billingLedgerEntries.customerId),
     )
+    .where(billedInMonth)
+    .groupBy(billingCustomers.externalId);
+
+  // An entry is on at most one invoice per mode.
+  const collected = await db
+    .select({
+      customerId: billingCustomers.externalId,
+      collected: sql<string>`sum(${billingLedgerEntries.amountUsd})::text`,
+    })
+    .from(billingLedgerEntries)
+    .innerJoin(
+      billingCustomers,
+      eq(billingCustomers.id, billingLedgerEntries.customerId),
+    )
+    .innerJoin(
+      billingStripeInvoiceItems,
+      and(
+        eq(billingStripeInvoiceItems.ledgerEntryId, billingLedgerEntries.id),
+        eq(billingStripeInvoiceItems.mode, "live"),
+      ),
+    )
     .where(
       and(
-        eq(billingLedgerEntries.organizationId, scope.organizationId),
-        ne(billingLedgerEntries.kind, "credit_applied"),
-        or(
-          and(
-            inArray(billingLedgerEntries.kind, [
-              "plan_fee",
-              "usage_charge",
-              "usage_true_up",
-            ]),
-            eq(billingLedgerEntries.period, month),
-          ),
-          and(
-            inArray(billingLedgerEntries.kind, ["adjustment", "reversal"]),
-            gte(billingLedgerEntries.createdAt, from),
-            lt(billingLedgerEntries.createdAt, to),
-          ),
-        ),
+        billedInMonth,
+        sql`exists (select 1 from ${billingStripeInvoiceEvents} where ${billingStripeInvoiceEvents.invoiceId} = ${billingStripeInvoiceItems.invoiceId} and ${billingStripeInvoiceEvents.status} = 'paid')`,
       ),
     )
     .groupBy(billingCustomers.externalId);
-
   const used = await db
     .select({
       customerId: usageEvents.customerId,
@@ -100,6 +128,7 @@ export async function getRevenueInputs(
         customerId,
         name: customerId === null ? null : (names.get(customerId) ?? null),
         revenueMicros: 0n,
+        collectedMicros: 0n,
         costMicros: 0n,
         unpriced: 0,
       };
@@ -109,6 +138,9 @@ export async function getRevenueInputs(
   };
   for (const b of billed) {
     entry(b.customerId).revenueMicros = parseSignedDecimal(b.revenue);
+  }
+  for (const c of collected) {
+    entry(c.customerId).collectedMicros = parseSignedDecimal(c.collected);
   }
   for (const u of used) {
     const row = entry(u.customerId);

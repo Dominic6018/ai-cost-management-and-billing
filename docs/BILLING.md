@@ -184,10 +184,14 @@ Working links are listed on the page and by `npm run billing -- portal-links`, w
 | Column                    | What it is                                                                                                                    |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Revenue                   | What the ledger billed for the month: its plan fees, usage charges and true-ups, and adjustments and reversals made during it |
+| Collected                 | Of that revenue, the entries on a Stripe invoice that was paid, in live mode, at their exact ledger amounts                   |
+| Outstanding               | Revenue less collected: unpaid, or not yet invoiced                                                                           |
 | AI API cost               | The recorded cost of the customer's usage that month, across the organization's projects, as on the rest of the dashboard     |
 | Revenue minus AI API cost | Revenue less AI API cost. It leaves out hosting, staff and every other cost, so it isn't profit and isn't called that         |
 | Share of revenue          | That difference as a share of revenue, rounded toward zero to a tenth of a percent; blank without revenue                     |
 
+- **Billed isn't collected.** An invoice counts as collected once Stripe reports it paid (`invoice.paid`); open, failed and void invoices don't. Test-mode payments aren't money, so they're never collected, as on the ledger. Refunds made in Stripe aren't recorded, so a refunded invoice still reads as collected.
+- **Customers who cost more than they were billed are flagged,** including customers billed nothing for usage they had. Usage with no customer isn't, since there's no one to bill. The command marks them `COSTS MORE THAN BILLED` and prints collected and outstanding under each customer with revenue.
 - **Applied credit isn't less revenue.** It's how a bill was paid. Give a discount as a negative adjustment instead.
 - **A month's charges count in that month,** even when they're posted early the next month. Adjustments and reversals count in the month they're made, so reversing last month's fee lowers this month's revenue.
 - **Everything is shown,** so totals add up: customers whose usage was never billed (not billing customers, or billed nothing), and usage attributed to no customer, as its own row.

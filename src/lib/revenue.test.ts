@@ -6,10 +6,12 @@ const input = (
   revenueMicros: bigint,
   costMicros: bigint,
   unpriced = 0,
+  collectedMicros = 0n,
 ): RevenueInput => ({
   customerId,
   name: customerId === null ? null : `Name of ${customerId}`,
   revenueMicros,
+  collectedMicros,
   costMicros,
   unpriced,
 });
@@ -26,20 +28,64 @@ describe("revenueReport", () => {
     });
     expect(total).toEqual({
       revenueMicros: 66_000_000n,
+      collectedMicros: 0n,
       costMicros: 30_000_000n,
       unpriced: 0,
       differenceMicros: 36_000_000n,
+      outstandingMicros: 66_000_000n,
       sharePermille: 545,
     });
   });
 
-  it("shows customers who cost more than they brought in", () => {
-    const [row] = revenueReport([
-      input("cus_a", 10_000_000n, 25_000_000n),
-    ]).rows;
+  it("flags customers who cost more than they brought in", () => {
+    const report = revenueReport([input("cus_a", 10_000_000n, 25_000_000n)]);
+    const [row] = report.rows;
     expect(row.differenceMicros).toBe(-15_000_000n);
     // -150%: rounded toward zero, not down.
     expect(row.sharePermille).toBe(-1500);
+    expect(row.costsMoreThanRevenue).toBe(true);
+    expect(report.flagged).toBe(1);
+  });
+
+  it("flags $150 of cost on $99 billed as -$51, and unbilled usage too", () => {
+    const report = revenueReport([
+      input("cus_a", 99_000_000n, 150_000_000n),
+      input("cus_free", 0n, 1n),
+      input("cus_even", 5_000_000n, 5_000_000n),
+      // Usage with no customer has no one to bill: not flagged.
+      input(null, 0n, 9_000_000n),
+    ]);
+    expect(
+      report.rows.map((r) => [
+        r.customerId,
+        r.differenceMicros,
+        r.costsMoreThanRevenue,
+      ]),
+    ).toEqual([
+      ["cus_a", -51_000_000n, true],
+      ["cus_even", 0n, false],
+      ["cus_free", -1n, true],
+      [null, -9_000_000n, false],
+    ]);
+    expect(report.flagged).toBe(2);
+  });
+
+  it("keeps collected apart from billed", () => {
+    const { rows, total } = revenueReport([
+      input("cus_paid", 66_000_000n, 1n, 0, 66_000_000n),
+      input("cus_unpaid", 99_000_000n, 1n),
+      input("cus_part", 10_000_000n, 1n, 0, 4_000_000n),
+    ]);
+    expect(rows.map((r) => [r.customerId, r.outstandingMicros])).toEqual([
+      ["cus_unpaid", 99_000_000n],
+      ["cus_paid", 0n],
+      ["cus_part", 6_000_000n],
+    ]);
+    expect(total).toMatchObject({
+      revenueMicros: 175_000_000n,
+      collectedMicros: 70_000_000n,
+      outstandingMicros: 105_000_000n,
+    });
   });
 
   it("has no share without revenue", () => {
@@ -79,11 +125,14 @@ describe("revenueReport", () => {
   it("is empty for an empty month", () => {
     expect(revenueReport([])).toEqual({
       rows: [],
+      flagged: 0,
       total: {
         revenueMicros: 0n,
+        collectedMicros: 0n,
         costMicros: 0n,
         unpriced: 0,
         differenceMicros: 0n,
+        outstandingMicros: 0n,
         sharePermille: null,
       },
     });

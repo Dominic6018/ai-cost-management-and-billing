@@ -13,6 +13,9 @@ import { getRevenueInputs } from "./revenue";
 import {
   auditLog,
   billingLedgerEntries,
+  billingStripeInvoiceEvents,
+  billingStripeInvoiceItems,
+  billingStripeInvoices,
   organizations,
   projects,
   usageEvents,
@@ -111,7 +114,53 @@ async function setup() {
       occurredAt: new Date(occurredAt),
       customerId,
     });
-  return { organization, scope, plan: plan.plan, entry, usage, project };
+  const customerId = created.customer.id;
+  /** Puts entries on a Stripe invoice in `mode`, as invoicing does. */
+  const invoice = async (
+    mode: "live" | "test",
+    entries: { id: string; amountUsd: string }[],
+  ) => {
+    const cents = entries.map((e) =>
+      BigInt(Math.round(Number(e.amountUsd) * 100)),
+    );
+    const [stripeInvoice] = await db
+      .insert(billingStripeInvoices)
+      .values({
+        organizationId: organization.id,
+        customerId: customerId,
+        mode,
+        stripeInvoiceId: `in_${randomUUID()}`,
+        amountCents: cents.reduce((a, b) => a + b, 0n),
+        createdBy: "test",
+      })
+      .returning();
+    await db.insert(billingStripeInvoiceItems).values(
+      entries.map((e, i) => ({
+        ledgerEntryId: e.id,
+        mode,
+        invoiceId: stripeInvoice.id,
+        stripeItemId: `ii_${randomUUID()}`,
+        amountCents: cents[i],
+      })),
+    );
+    return (status: "open" | "paid" | "payment_failed") =>
+      db.insert(billingStripeInvoiceEvents).values({
+        invoiceId: stripeInvoice.id,
+        stripeEventId: `evt_${randomUUID()}`,
+        status,
+        amountPaidCents: status === "paid" ? stripeInvoice.amountCents : null,
+        occurredAt: new Date(),
+      });
+  };
+  return {
+    organization,
+    scope,
+    plan: plan.plan,
+    entry,
+    usage,
+    project,
+    invoice,
+  };
 }
 
 describe("revenue and AI API cost by customer", () => {
@@ -207,6 +256,60 @@ describe("revenue and AI API cost by customer", () => {
       costMicros: 33_500_000n,
       unpriced: 1,
     });
+  });
+
+  it("keeps what was collected apart from what was billed, and flags cost above it", async () => {
+    const t = await setup();
+    const planned = { planId: t.plan.id, period: OCTOBER };
+    const fee = await t.entry({
+      ...planned,
+      kind: "plan_fee",
+      amountUsd: "99",
+    });
+    const extra = await t.entry({
+      kind: "adjustment",
+      amountUsd: "10.000001",
+      createdAt: new Date("2026-10-20T00:00:00Z"),
+    });
+    await t.usage("150", "cus_a");
+
+    const report = async () =>
+      revenueReport(await getRevenueInputs(db, t.scope, OCTOBER));
+    // Billed, not invoiced: nothing collected.
+    let { rows } = await report();
+    expect(rows[0]).toMatchObject({
+      revenueMicros: 109_000_001n,
+      collectedMicros: 0n,
+      outstandingMicros: 109_000_001n,
+      differenceMicros: -40_999_999n,
+      costsMoreThanRevenue: true,
+    });
+
+    // Invoiced in live mode but unpaid, or its payment failed: still not.
+    const paidFee = await t.invoice("live", [fee]);
+    await paidFee("open");
+    await paidFee("payment_failed");
+    // A paid test-mode invoice isn't money.
+    const testMode = await t.invoice("test", [extra]);
+    await testMode("paid");
+    expect((await report()).rows[0].collectedMicros).toBe(0n);
+
+    // Paid in live mode: the entry's exact amount is collected.
+    await paidFee("paid");
+    ({ rows } = await report());
+    expect(rows[0]).toMatchObject({
+      collectedMicros: 99_000_000n,
+      outstandingMicros: 10_000_001n,
+    });
+    const paidExtra = await t.invoice("live", [extra]);
+    await paidExtra("paid");
+    const after = await report();
+    expect(after.rows[0]).toMatchObject({
+      collectedMicros: 109_000_001n,
+      outstandingMicros: 0n,
+    });
+    expect(after.total.collectedMicros).toBe(109_000_001n);
+    expect(after.flagged).toBe(1);
   });
 
   it("is empty for a month with nothing billed or used", async () => {
