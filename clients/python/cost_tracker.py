@@ -224,7 +224,8 @@ class BudgetCheck:
     """The answer to ``check_budget()``."""
 
     allowed: bool
-    #: Why it was denied ("monthly_budget", "run_budget", "customer_limit");
+    #: Why it was denied ("monthly_budget", "run_budget", "customer_limit",
+    #: or for a run's limits "run_stopped", "run_steps", "run_duration");
     #: empty when allowed.
     reasons: Tuple[str, ...]
     estimated_cost_usd: str

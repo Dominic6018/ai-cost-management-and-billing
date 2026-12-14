@@ -118,7 +118,60 @@ export function checkCap(
   };
 }
 
-export type DenyReason = "monthly_budget" | "run_budget" | "customer_limit";
+export type DenyReason =
+  | "monthly_budget"
+  | "run_budget"
+  | "customer_limit"
+  | "run_stopped"
+  | "run_steps"
+  | "run_duration";
+
+/** A run's steps and age against the project's run limits. */
+export interface RunLimitInputs {
+  /** Null without a cap. */
+  maxSteps: number | null;
+  maxSeconds: number | null;
+  /** Reservations made for the run, since it was last resumed. */
+  steps: number;
+  /** When the first of them was made; null before any. */
+  startedAt: Date | null;
+  /** The run's active stop, if it has been stopped. */
+  stop: { reason: string; stoppedAt: Date } | null;
+}
+
+/** The limits part of a run's answer. */
+export interface RunLimitCheck {
+  steps: number;
+  maxSteps: number | null;
+  startedAt: string | null;
+  maxSeconds: number | null;
+  /** Why the run was stopped and when; null while it isn't. */
+  stopped: { reason: string; stoppedAt: string } | null;
+}
+
+/**
+ * Which run limits refuse the next step: an active stop; a step count
+ * already at its cap (the next step would pass it); or a run older than
+ * its time cap. The time is counted from the run's first reservation.
+ */
+export function runLimitReasons(
+  limits: RunLimitInputs,
+  now: Date,
+): DenyReason[] {
+  const reasons: DenyReason[] = [];
+  if (limits.stop) reasons.push("run_stopped");
+  if (limits.maxSteps !== null && limits.steps >= limits.maxSteps) {
+    reasons.push("run_steps");
+  }
+  if (
+    limits.maxSeconds !== null &&
+    limits.startedAt !== null &&
+    now.getTime() - limits.startedAt.getTime() > limits.maxSeconds * 1000
+  ) {
+    reasons.push("run_duration");
+  }
+  return reasons;
+}
 
 /** A named customer's month, against their plan's usage limit. */
 export interface CustomerInputs {
@@ -143,6 +196,8 @@ export interface BudgetCheckInputs {
   runHeldUsd?: string | null;
   /** Null when the request named no customer. */
   customer?: CustomerInputs | null;
+  /** The run's steps, age and stop; absent without a runId. */
+  runLimits?: RunLimitInputs | null;
 }
 
 export interface BudgetCheckResult {
@@ -152,8 +207,8 @@ export interface BudgetCheckResult {
   estimatedCostUsd: string;
   /** This UTC month against the monthly budget. */
   month: CapCheck & { period: string };
-  /** The named run against the run budget; null without a runId. */
-  run: (CapCheck & { runId: string }) | null;
+  /** The named run against its budget and limits; null without a runId. */
+  run: (CapCheck & RunLimitCheck & { runId: string }) | null;
   /**
    * The named customer against their plan's monthly usage limit; null
    * without a customerId. Never denies without a plan or a limit.
@@ -192,16 +247,37 @@ export function decideBudgetCheck(
           toMicros(inputs.customer.heldUsd),
         )
       : null;
+  const limits = inputs.runLimits ?? null;
+  const runReasons =
+    run && limits ? runLimitReasons(limits, now) : ([] as DenyReason[]);
   const reasons: DenyReason[] = [];
   if (!month.allowed) reasons.push("monthly_budget");
   if (run && !run.allowed) reasons.push("run_budget");
+  reasons.push(...runReasons);
   if (customer && !customer.allowed) reasons.push("customer_limit");
   return {
     allowed: reasons.length === 0,
     reasons,
     estimatedCostUsd: microsToDecimal(request.estimateMicros),
     month: { period: now.toISOString().slice(0, 7), ...month },
-    run: run && request.runId ? { runId: request.runId, ...run } : null,
+    run:
+      run && request.runId
+        ? {
+            runId: request.runId,
+            ...run,
+            allowed: run.allowed && runReasons.length === 0,
+            steps: limits?.steps ?? 0,
+            maxSteps: limits?.maxSteps ?? null,
+            startedAt: limits?.startedAt?.toISOString() ?? null,
+            maxSeconds: limits?.maxSeconds ?? null,
+            stopped: limits?.stop
+              ? {
+                  reason: limits.stop.reason,
+                  stoppedAt: limits.stop.stoppedAt.toISOString(),
+                }
+              : null,
+          }
+        : null,
     customer:
       customer && request.customerId && inputs.customer
         ? {

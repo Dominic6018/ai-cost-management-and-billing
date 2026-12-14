@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { audited, userActor } from "@/db/audit";
 import { createProject, getProject, updateProject } from "@/db/projects";
+import { resumeRun } from "@/db/run-stops";
 import { organizationScope } from "@/db/scope";
 import { projectCreatedEntry, projectUpdatedEntry } from "@/lib/audit";
 import { requirePermission } from "@/lib/auth";
@@ -65,4 +66,17 @@ export async function updateProjectAction(
 
   revalidatePath("/projects");
   redirect("/projects");
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Resumes a stopped run, from the Stopped runs list on /projects. */
+export async function resumeRunAction(formData: FormData): Promise<void> {
+  const user = await requirePermission("projects:manage");
+  const stopId = formData.get("stopId");
+  // Anything but a UUID can't match a stop; skip the query.
+  if (typeof stopId === "string" && UUID.test(stopId)) {
+    await resumeRun(db, userActor(user), organizationScope(user), stopId);
+  }
+  revalidatePath("/projects");
 }

@@ -141,6 +141,8 @@ describe("organization scope", () => {
         slug: `it-${randomUUID()}`,
         monthlyBudgetUsd: null,
         runBudgetUsd: null,
+        runMaxSteps: null,
+        runMaxSeconds: null,
       }),
     ).toEqual({ ok: false, error: "not_found" });
     expect((await getProject(db, theirs.scope, theirs.projectId))?.name).toBe(

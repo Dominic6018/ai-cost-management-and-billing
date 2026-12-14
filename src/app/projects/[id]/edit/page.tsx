@@ -38,6 +38,8 @@ export default async function EditProjectPage({
             slug: project.slug,
             monthlyBudgetUsd: project.monthlyBudgetUsd ?? "",
             runBudgetUsd: project.runBudgetUsd ?? "",
+            runMaxSteps: project.runMaxSteps?.toString() ?? "",
+            runMaxSeconds: project.runMaxSeconds?.toString() ?? "",
           }}
           submitLabel="Save changes"
         />

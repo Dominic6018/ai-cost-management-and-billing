@@ -19,6 +19,21 @@ const budgetField = z
     "Budget is too large",
   );
 
+/** The largest run limit accepted: steps, or seconds (about 68 years). */
+export const MAX_RUN_LIMIT = 2_147_483_647;
+
+/** An optional whole number above zero; empty means no limit. */
+const limitField = z
+  .string()
+  .trim()
+  .transform((value) => (value === "" ? null : value))
+  .refine(
+    (value) => value === null || /^[1-9]\d*$/.test(value),
+    "Enter a whole number above 0, or leave it empty for no limit",
+  )
+  .transform((value) => (value === null ? null : Number(value)))
+  .refine((value) => value === null || value <= MAX_RUN_LIMIT, "Too large");
+
 /** Fields submitted by the create and edit project forms. */
 export const projectFormSchema = z.object({
   name: z
@@ -38,6 +53,9 @@ export const projectFormSchema = z.object({
   monthlyBudgetUsd: budgetField,
   // A cap on any one agent run's total spend, checked by POST /api/budget/check.
   runBudgetUsd: budgetField,
+  // Caps on one run's reservations and on its age; see src/lib/budget-check.ts.
+  runMaxSteps: limitField,
+  runMaxSeconds: limitField,
 });
 
 export type ProjectFormValues = z.infer<typeof projectFormSchema>;
@@ -64,6 +82,8 @@ export function parseProjectForm(formData: FormData): ParseProjectFormResult {
     slug: field(formData, "slug"),
     monthlyBudgetUsd: field(formData, "monthlyBudgetUsd"),
     runBudgetUsd: field(formData, "runBudgetUsd"),
+    runMaxSteps: field(formData, "runMaxSteps"),
+    runMaxSeconds: field(formData, "runMaxSeconds"),
   };
   const result = projectFormSchema.safeParse(raw);
   if (result.success) return { ok: true, values: result.data };
@@ -78,6 +98,8 @@ export function parseProjectForm(formData: FormData): ParseProjectFormResult {
         slug: fieldErrors.slug?.[0],
         monthlyBudgetUsd: fieldErrors.monthlyBudgetUsd?.[0],
         runBudgetUsd: fieldErrors.runBudgetUsd?.[0],
+        runMaxSteps: fieldErrors.runMaxSteps?.[0],
+        runMaxSeconds: fieldErrors.runMaxSeconds?.[0],
       },
     },
   };

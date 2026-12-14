@@ -41,6 +41,8 @@ const values = (slug: string) => ({
   slug,
   monthlyBudgetUsd: "100.00",
   runBudgetUsd: null,
+  runMaxSteps: null,
+  runMaxSeconds: null,
 });
 
 const newSlug = () => {

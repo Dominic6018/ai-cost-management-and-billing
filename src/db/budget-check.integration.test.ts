@@ -75,6 +75,13 @@ describe("getBudgetCheckInputs", () => {
       runSpentUsd: "1.400001",
       monthHeldUsd: "0.000000",
       runHeldUsd: "0.000000",
+      runLimits: {
+        maxSteps: null,
+        maxSeconds: null,
+        steps: 0,
+        startedAt: null,
+        stop: null,
+      },
     });
   });
 
@@ -95,6 +102,13 @@ describe("getBudgetCheckInputs", () => {
       runSpentUsd: "5.000000",
       monthHeldUsd: "0.000000",
       runHeldUsd: "0.000000",
+      runLimits: {
+        maxSteps: null,
+        maxSeconds: null,
+        steps: 0,
+        startedAt: null,
+        stop: null,
+      },
     });
   });
 
