@@ -42,24 +42,17 @@ export interface SpendOverview {
 }
 
 /**
- * Totals per window for each project and overall, in one SQL query.
- * `ROLLUP` adds the overall row, so totals are summed by Postgres in
- * `numeric` rather than in floating point.
+ * Spend sums for a grouped query over `usage_events`: since a moment, over
+ * the forecast's pace window, each of its days (comma-separated text), and
+ * the earliest usage. Shared by the project and customer forecasts.
  */
-export async function getSpendOverview(
-  db: Database,
-  scope: OrganizationScope,
-  now: Date = new Date(),
-): Promise<SpendOverview> {
-  const windows = spendWindows(now);
+export function forecastSums(now: Date) {
   // Raw `sql` parameters bypass column type mapping, and the postgres-js
   // driver doesn't serialize Date objects, so pass ISO strings.
   const sumSince = (start: Date) =>
     sql`coalesce(sum(${usageEvents.costUsd}) filter (where ${usageEvents.occurredAt} >= ${start.toISOString()}::timestamptz), 0)::numeric(14, 6)`;
   const pace = forecastPaceWindow(now);
   const sumPace = sql`coalesce(sum(${usageEvents.costUsd}) filter (where ${usageEvents.occurredAt} >= ${pace.start.toISOString()}::timestamptz and ${usageEvents.occurredAt} < ${pace.end.toISOString()}::timestamptz), 0)::numeric(14, 6)`;
-  const asText = (amount: ReturnType<typeof sumSince>) =>
-    sql<string>`${amount}::text`;
   const DAY_MS = 86_400_000;
   const paceDays = sql<string>`concat_ws(',', ${Array.from(
     { length: FORECAST_PACE_DAYS },
@@ -71,7 +64,27 @@ export async function getSpendOverview(
       return sql`(coalesce(sum(${usageEvents.costUsd}) filter (where ${usageEvents.occurredAt} >= ${from}::timestamptz and ${usageEvents.occurredAt} < ${to}::timestamptz), 0)::numeric(14, 6))::text`;
     },
   ).reduce((list, day) => sql`${list}, ${day}`)})`;
+  // Epoch milliseconds: Postgres's text form of a timestamp isn't ISO.
+  const earliest = sql<
+    string | null
+  >`(extract(epoch from min(${usageEvents.occurredAt})) * 1000)::bigint::text`;
+  return { sumSince, sumPace, paceDays, earliest };
+}
 
+/**
+ * Totals per window for each project and overall, in one SQL query.
+ * `ROLLUP` adds the overall row, so totals are summed by Postgres in
+ * `numeric` rather than in floating point.
+ */
+export async function getSpendOverview(
+  db: Database,
+  scope: OrganizationScope,
+  now: Date = new Date(),
+): Promise<SpendOverview> {
+  const windows = spendWindows(now);
+  const { sumSince, sumPace, paceDays, earliest } = forecastSums(now);
+  const asText = (amount: ReturnType<typeof sumSince>) =>
+    sql<string>`${amount}::text`;
   const monthSum = sumSince(windows.month);
   const rows = await db
     .select({
@@ -84,10 +97,7 @@ export async function getSpendOverview(
       last30Days: asText(sumSince(windows.last30Days)),
       last7FullDays: asText(sumPace),
       paceDays,
-      // Epoch milliseconds: Postgres's text form of a timestamp isn't ISO.
-      earliest: sql<
-        string | null
-      >`(extract(epoch from min(${usageEvents.occurredAt})) * 1000)::bigint::text`,
+      earliest,
       events: sql<number>`count(${usageEvents.id})::int`,
       isTotal: sql<boolean>`grouping(${projects.id}) = 1`,
     })

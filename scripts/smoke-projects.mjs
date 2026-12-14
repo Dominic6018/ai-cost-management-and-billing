@@ -1071,6 +1071,15 @@ let smokeCustomerId;
 /** That customer's own page, /customers/<id>. */
 let smokeCustomerPath;
 
+step("customers show this month's AI API cost and a forecast");
+{
+  const result = await page("/customers");
+  assert.equal(result.status, 200);
+  const text = result.html.replace(/<!-- -->/g, "");
+  assert.match(text, /data-testid="customer-forecasts"/);
+  assert.match(text, /This month(?:'|&#x27;|&apos;)s AI API cost and forecast/);
+}
+
 step("an admin adds a billing customer and sets their invoice email");
 {
   const post = (html, marker, fields) =>

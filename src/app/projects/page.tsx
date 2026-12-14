@@ -8,6 +8,7 @@ import { listRunStops } from "@/db/run-stops";
 import { organizationScope } from "@/db/scope";
 import { getSpendOverview } from "@/db/spend";
 import { budgetStatus, budgetUtilization } from "@/lib/budget";
+import { budgetRunOut, describeRunOut } from "@/lib/run-out";
 import { formatUsd } from "@/lib/cost";
 import { requireUser } from "@/lib/auth";
 import { can } from "@/lib/roles";
@@ -25,13 +26,16 @@ export default async function ProjectsPage() {
   const user = await requireUser("/projects");
   const canManage = can(user, "projects:manage");
   const canManageKeys = can(user, "api_keys:manage");
+  // One "now" for the sums and the run-out dates, so they agree.
+  const now = new Date();
   const [projects, overview, stops, breakers] = await Promise.all([
     listProjects(db, organizationScope(user)),
-    getSpendOverview(db, organizationScope(user)),
+    getSpendOverview(db, organizationScope(user), now),
     listRunStops(db, organizationScope(user)),
     listBreakers(db, organizationScope(user)),
   ]);
   const monthSpend = new Map(overview.projects.map((p) => [p.id, p.month]));
+  const spendOf = new Map(overview.projects.map((p) => [p.id, p]));
 
   return (
     <DashboardShell user={user} current="/projects">
@@ -110,6 +114,35 @@ export default async function ProjectsPage() {
                               !utilization.hasBudget || utilization.overBudget
                             }
                           />
+                          {(() => {
+                            const spend = spendOf.get(project.id);
+                            const runOut = budgetRunOut(
+                              {
+                                monthSpentUsd: spent,
+                                budgetUsd: project.monthlyBudgetUsd,
+                                paceUsd: spend?.last7FullDays ?? "0",
+                                earliestUsageAt: spend?.earliestUsageAt ?? null,
+                              },
+                              now,
+                            );
+                            if (
+                              runOut.state === "none" ||
+                              runOut.state === "over"
+                            )
+                              return null;
+                            return (
+                              <span
+                                className={`max-w-[16rem] text-xs ${
+                                  runOut.state === "runs_out"
+                                    ? "font-medium text-danger"
+                                    : "text-secondary"
+                                }`}
+                                data-run-out={runOut.state}
+                              >
+                                {describeRunOut(runOut, "Budget")}
+                              </span>
+                            );
+                          })()}
                         </div>
                       );
                     })()}
