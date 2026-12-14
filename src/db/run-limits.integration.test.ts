@@ -8,7 +8,11 @@ import type { ReserveRequest } from "@/lib/budget-reservations";
 import { parseEnv } from "@/lib/env";
 import type { UsageInput } from "@/lib/usage";
 import { getBudgetCheckInputs } from "./budget-check";
-import { ENFORCEMENT_ACTOR, reserveBudget } from "./budget-reservations";
+import {
+  endReservation,
+  ENFORCEMENT_ACTOR,
+  reserveBudget,
+} from "./budget-reservations";
 import { listRunStops, resumeRun } from "./run-stops";
 import {
   auditLog,
@@ -218,17 +222,29 @@ describe("run limits", () => {
     expect((await stopsFor(id, run))[0].reason).toBe("run_duration");
   });
 
-  it("stops a run for money only once its budget is used up", async () => {
-    const id = await project({ runBudgetUsd: "0.05" });
+  it("stops a run for money only once recorded spend uses its budget up", async () => {
+    const id = await project({ runBudgetUsd: "0.02" });
     const run = `run-${id}`;
     // Too large for what's left, but something smaller still fits.
     const big = await reserveBudget(db, id, step("m1", run, "0.10"));
     expect(big.ok && big.decision.reasons).toEqual(["run_budget"]);
     expect(await stopsFor(id, run)).toHaveLength(0);
-    const fits = await reserveBudget(db, id, step("m2", run, "0.05"));
-    expect(fits.ok && fits.decision.allowed).toBe(true);
-    // Nothing left now: the run is stopped.
-    const none = await reserveBudget(db, id, step("m3", run, "0.01"));
+    // Held up to the cap, but holds can be released: refused, not stopped.
+    await reserveBudget(db, id, step("m2", run, "0.02"));
+    const held = await reserveBudget(db, id, step("m3", run, "0.01"));
+    expect(held.ok && held.decision.reasons).toEqual(["run_budget"]);
+    expect(await stopsFor(id, run)).toHaveLength(0);
+    await endReservation(db, {
+      projectId: id,
+      reservationId: "m2",
+      status: "released",
+    });
+    // Spent up to the cap: stopped.
+    for (const key of ["m4", "m5"]) {
+      await reserveBudget(db, id, step(key, run, "0.01"));
+      await recordUsage(db, usage(id, run, key));
+    }
+    const none = await reserveBudget(db, id, step("m6", run, "0.01"));
     expect(none.ok && none.decision.reasons).toEqual(["run_budget"]);
     expect((await stopsFor(id, run))[0].reason).toBe("run_budget");
   });

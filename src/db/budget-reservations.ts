@@ -25,7 +25,8 @@ export const ENFORCEMENT_ACTOR = "budget enforcement";
 /**
  * Why a refusal stops the run for good (until resumed), or null when it
  * only refuses this step. Step and time limits always stop it; the run
- * budget only once nothing is left, since a smaller step could still fit.
+ * budget only once recorded spend has used it up: a smaller step could
+ * still fit, and holds can still be released.
  */
 export function runStopReason(
   decision: BudgetCheckResult,
@@ -34,10 +35,12 @@ export function runStopReason(
   if (!run || run.stopped) return null;
   if (decision.reasons.includes("run_steps")) return "run_steps";
   if (decision.reasons.includes("run_duration")) return "run_duration";
+  // Only recorded spend: holds can still be released, so a budget that's
+  // only held up isn't used up.
   if (
     decision.reasons.includes("run_budget") &&
-    run.remainingUsd !== null &&
-    toMicros(run.remainingUsd) <= 0n
+    run.capUsd !== null &&
+    toMicros(run.spentUsd) >= toMicros(run.capUsd)
   ) {
     return "run_budget";
   }
