@@ -96,6 +96,16 @@ export type ChargeResult =
       ok: true;
       /** False when the month had already been charged; nothing new. */
       posted: boolean;
+      /**
+       * The entry posted is a true-up: usage recorded after the month was
+       * charged, billed for the difference.
+       */
+      trueUp: boolean;
+      /**
+       * The month's usage charge was reversed, so usage recorded since is
+       * left for staff to bill by hand rather than trued up.
+       */
+      reversed: boolean;
       planSlug: string;
       usage: MonthUsage;
       charges: MonthlyCharges;
@@ -105,13 +115,16 @@ export type ChargeResult =
   | { ok: false; error: "unpriced_usage"; unpriced: number };
 
 const CHARGE_KINDS = ["plan_fee", "usage_charge"] as const;
+const USAGE_KINDS = ["usage_charge", "usage_true_up"] as const;
 
 /**
  * Posts a customer's charges for a finished UTC month on the plan they
  * were on: the monthly fee, and usage beyond the allowance at the plan's
  * multiplier. A month is charged once: once it has either entry, running
- * again returns them. Refused while any of the month's usage is unpriced,
- * so a customer is never billed on a cost that's short.
+ * again returns them, unless usage recorded since has raised what the
+ * month owes, when it posts the difference once as a `usage_true_up`.
+ * Refused while any of the month's usage is unpriced, so a customer is
+ * never billed on a cost that's short.
  */
 export function chargeMonth<
   TQueryResult extends PgQueryResultHKT,
@@ -163,16 +176,37 @@ export function chargeMonth<
       )
       .orderBy(asc(billingLedgerEntries.kind));
     if (existing.length > 0) {
+      const trueUp = await postTrueUp(tx, actor, customer, month, {
+        planId: existing[0].planId ?? on.plan.id,
+        planSlug: on.plan.slug,
+        usage,
+        charges,
+      });
       return {
         result: {
           ok: true,
-          posted: false,
+          posted: trueUp.entry !== null,
+          trueUp: trueUp.entry !== null,
+          reversed: trueUp.reversed,
           planSlug: on.plan.slug,
           usage,
           charges,
-          entries: existing,
+          entries: trueUp.entry ? [trueUp.entry] : existing,
         },
-        entry: null,
+        entry: trueUp.entry
+          ? {
+              action: "billing.usage_trued_up",
+              target: customer.externalId,
+              details: {
+                month: monthLabel(month),
+                plan: on.plan.slug,
+                usageUsd: trueUp.entry.amountUsd,
+                usageCostUsd: microsToDecimal(usage.costMicros),
+                billedBeforeUsd: microsToDecimal(trueUp.billedMicros),
+              },
+              organizationId: customer.organizationId,
+            }
+          : null,
       };
     }
 
@@ -212,6 +246,8 @@ export function chargeMonth<
       result: {
         ok: true,
         posted: entries.length > 0,
+        trueUp: false,
+        reversed: false,
         planSlug: on.plan.slug,
         usage,
         charges,
@@ -231,6 +267,85 @@ export function chargeMonth<
           : null,
     };
   });
+}
+
+/**
+ * For a month already charged: posts what its usage now owes beyond what
+ * its usage entries billed, if anything, as one `usage_true_up`. Its
+ * entry key names the usage cost it's based on, so the same usage is
+ * never billed twice. Nothing is posted if the month's usage charge was
+ * reversed, since staff have taken that month over: `reversed` says
+ * there is late usage they haven't billed. Runs under the caller's
+ * lock on the customer.
+ */
+async function postTrueUp(
+  tx: Pick<PgDatabase<PgQueryResultHKT>, "select" | "insert">,
+  actor: AuditActor,
+  customer: BillingCustomer,
+  month: string,
+  basis: {
+    planId: string;
+    planSlug: string;
+    usage: MonthUsage;
+    charges: MonthlyCharges;
+  },
+): Promise<{
+  entry: BillingLedgerEntry | null;
+  billedMicros: bigint;
+  reversed: boolean;
+}> {
+  const billed = await tx
+    .select({
+      id: billingLedgerEntries.id,
+      amountUsd: billingLedgerEntries.amountUsd,
+    })
+    .from(billingLedgerEntries)
+    .where(
+      and(
+        eq(billingLedgerEntries.organizationId, customer.organizationId),
+        eq(billingLedgerEntries.customerId, customer.id),
+        eq(billingLedgerEntries.period, month),
+        inArray(billingLedgerEntries.kind, [...USAGE_KINDS]),
+      ),
+    );
+  const billedMicros = billed.reduce(
+    (sum, e) => sum + parseSignedDecimal(e.amountUsd),
+    0n,
+  );
+  const dueMicros = basis.charges.billableUsageMicros - billedMicros;
+  if (dueMicros <= 0n) return { entry: null, billedMicros, reversed: false };
+  if (billed.length > 0) {
+    const [reversal] = await tx
+      .select({ id: billingLedgerEntries.id })
+      .from(billingLedgerEntries)
+      .where(
+        inArray(
+          billingLedgerEntries.reversesEntryId,
+          billed.map((e) => e.id),
+        ),
+      )
+      .limit(1);
+    if (reversal) return { entry: null, billedMicros, reversed: true };
+  }
+
+  const label = monthLabel(month);
+  const cost = microsToDecimal(basis.usage.costMicros);
+  const [entry] = await tx
+    .insert(billingLedgerEntries)
+    .values({
+      organizationId: customer.organizationId,
+      customerId: customer.id,
+      kind: "usage_true_up",
+      amountUsd: microsToDecimal(dueMicros),
+      usageCostUsd: cost,
+      period: month,
+      planId: basis.planId,
+      entryKey: `usage-true-up:${customer.id}:${month}:${cost}`,
+      description: `Usage recorded after ${label} was charged: ${cost} AI API cost in total, ${microsToDecimal(basis.charges.billableUsageMicros)} billable, less ${microsToDecimal(billedMicros)} already charged`,
+      createdBy: actor.label,
+    })
+    .returning();
+  return { entry, billedMicros, reversed: false };
 }
 
 /** Customers on a plan in the month, to charge them all. */

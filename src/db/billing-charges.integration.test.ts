@@ -13,6 +13,10 @@ import {
   usageForMonth,
 } from "./billing-charges";
 import { changePlan, createBillingPlan } from "./billing-plans";
+import { reverseLedgerEntry } from "./billing";
+import { findLateUsage } from "./late-usage";
+import { getRevenueInputs } from "./revenue";
+import { customerDescription } from "@/lib/billing";
 import {
   auditLog,
   billingLedgerEntries,
@@ -220,10 +224,8 @@ describe("charging a month", () => {
     );
     expect(results.filter((r) => r.ok && r.posted)).toHaveLength(1);
     expect(results.filter((r) => r.ok && !r.posted)).toHaveLength(2);
-    // Usage recorded later for October isn't charged by running again.
-    await t.usage("1000", "2026-10-20T00:00:00Z");
     const again = await chargeMonth(db, t.actor, t.customer, OCTOBER, DECEMBER);
-    expect(again).toMatchObject({ ok: true, posted: false });
+    expect(again).toMatchObject({ ok: true, posted: false, trueUp: false });
     const stored = await db
       .select()
       .from(billingLedgerEntries)
@@ -320,6 +322,231 @@ describe("charging a month", () => {
       (await customersOnPlans(db, t.scope, OCTOBER)).map((c) => c.externalId),
     ).toEqual(["cus_42"]);
     expect(await customersOnPlans(db, t.scope, "2026-09-01")).toEqual([]);
+  });
+});
+
+describe("usage recorded after a month was charged", () => {
+  const ledger = (customerId: string) =>
+    db
+      .select()
+      .from(billingLedgerEntries)
+      .where(eq(billingLedgerEntries.customerId, customerId));
+
+  it("is shown, then billed once as a usage adjustment", async () => {
+    const t = await setup();
+    const pro = await t.plan("pro", PRO);
+    await changePlan(db, t.actor, t.customer, pro, "2026-09-01", SEPTEMBER);
+    // $40 x 1.25 = $50, less $20 included: $30 of usage.
+    await t.usage("40", "2026-10-10T00:00:00Z");
+    await chargeMonth(db, t.actor, t.customer, OCTOBER, DECEMBER);
+    expect(await findLateUsage(db, t.scope, [OCTOBER])).toEqual([]);
+
+    // $10 more arrives: $62.50 less $20 is $42.50, so $12.50 is owed.
+    await t.usage("10", "2026-10-31T23:00:00Z");
+    expect(await findLateUsage(db, t.scope, [OCTOBER])).toEqual([
+      {
+        customerId: t.customer.id,
+        externalId: "cus_42",
+        name: "Acme",
+        month: OCTOBER,
+        costMicros: 50_000_000n,
+        billedMicros: 30_000_000n,
+        dueMicros: 12_500_000n,
+        unpriced: 0,
+      },
+    ]);
+
+    const result = await chargeMonth(
+      db,
+      t.actor,
+      t.customer,
+      OCTOBER,
+      DECEMBER,
+    );
+    if (!result.ok) throw new Error(result.error);
+    expect(result).toMatchObject({
+      posted: true,
+      trueUp: true,
+      reversed: false,
+    });
+    expect(result.entries).toHaveLength(1);
+    const [trueUp] = result.entries;
+    expect(trueUp).toMatchObject({
+      kind: "usage_true_up",
+      amountUsd: "12.500000",
+      usageCostUsd: "50.000000",
+      period: OCTOBER,
+      planId: pro.id,
+    });
+    expect(customerDescription(trueUp)).toBe("Usage adjustment, 2026-10");
+    expect(customerDescription(trueUp)).not.toMatch(/\$/);
+
+    // Running again, or several at once, bills nothing more.
+    const again = await Promise.all(
+      [1, 2, 3].map(() =>
+        chargeMonth(db, t.actor, t.customer, OCTOBER, DECEMBER),
+      ),
+    );
+    expect(again.every((r) => r.ok && !r.posted)).toBe(true);
+    expect(
+      (await ledger(t.customer.id)).map((e) => e.amountUsd).sort(),
+    ).toEqual(["12.500000", "30.000000", "49.000000"]);
+    expect(await findLateUsage(db, t.scope, [OCTOBER])).toEqual([]);
+
+    // October's revenue includes the true-up, whenever it was posted.
+    const [revenue] = await getRevenueInputs(db, t.scope, OCTOBER);
+    expect(revenue.revenueMicros).toBe(91_500_000n);
+
+    const audited = await db
+      .select({ details: auditLog.details, actor: auditLog.actorLabel })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.organizationId, t.organization.id),
+          eq(auditLog.action, "billing.usage_trued_up"),
+        ),
+      );
+    expect(audited).toEqual([
+      {
+        actor: t.actor.label,
+        details: {
+          month: "2026-10",
+          plan: "pro",
+          usageUsd: "12.500000",
+          usageCostUsd: "50.000000",
+          billedBeforeUsd: "30.000000",
+        },
+      },
+    ]);
+  });
+
+  it("bills each later arrival once, even when charged at the same moment", async () => {
+    const t = await setup();
+    const pro = await t.plan("pro", PRO);
+    await changePlan(db, t.actor, t.customer, pro, "2026-09-01", SEPTEMBER);
+    await t.usage("40", "2026-10-10T00:00:00Z");
+    await chargeMonth(db, t.actor, t.customer, OCTOBER, DECEMBER);
+    for (const late of ["8", "0.000001"]) {
+      await t.usage(late, "2026-10-20T00:00:00Z");
+      const results = await Promise.all(
+        [1, 2, 3, 4].map(() =>
+          chargeMonth(db, t.actor, t.customer, OCTOBER, DECEMBER),
+        ),
+      );
+      expect(results.filter((r) => r.ok && r.trueUp)).toHaveLength(1);
+    }
+    // $48.000001 x 1.25 = $60.00000125 -> $60.000001, less $20: $40.000001
+    // billed in all, as $30 + $10 + $0.000001.
+    const usage = (await ledger(t.customer.id))
+      .filter((e) => e.kind !== "plan_fee")
+      .map((e) => e.amountUsd)
+      .sort();
+    expect(usage).toEqual(["0.000001", "10.000000", "30.000000"]);
+  });
+
+  it("bills a month that was within its allowance when charged", async () => {
+    const t = await setup();
+    const pro = await t.plan("pro", PRO);
+    await changePlan(db, t.actor, t.customer, pro, "2026-09-01", SEPTEMBER);
+    await t.usage("10", "2026-10-10T00:00:00Z");
+    const first = await chargeMonth(db, t.actor, t.customer, OCTOBER, DECEMBER);
+    expect(first.ok && first.entries.map((e) => e.kind)).toEqual(["plan_fee"]);
+    // $30 in all: $37.50 less $20 included.
+    await t.usage("20", "2026-10-11T00:00:00Z");
+    const result = await chargeMonth(
+      db,
+      t.actor,
+      t.customer,
+      OCTOBER,
+      DECEMBER,
+    );
+    expect(result).toMatchObject({ ok: true, trueUp: true });
+    expect(result.ok && result.entries[0].amountUsd).toBe("17.500000");
+  });
+
+  it("waits for late usage to be priced", async () => {
+    const t = await setup();
+    const pro = await t.plan("pro", PRO);
+    await changePlan(db, t.actor, t.customer, pro, "2026-09-01", SEPTEMBER);
+    await t.usage("40", "2026-10-10T00:00:00Z");
+    await chargeMonth(db, t.actor, t.customer, OCTOBER, DECEMBER);
+    await t.usage("10", "2026-10-11T00:00:00Z");
+    await t.usage(null, "2026-10-12T00:00:00Z");
+    expect(
+      await chargeMonth(db, t.actor, t.customer, OCTOBER, DECEMBER),
+    ).toEqual({ ok: false, error: "unpriced_usage", unpriced: 1 });
+    expect(await findLateUsage(db, t.scope, [OCTOBER])).toMatchObject([
+      { dueMicros: 12_500_000n, unpriced: 1 },
+    ]);
+    expect(await ledger(t.customer.id)).toHaveLength(2);
+  });
+
+  it("leaves a month whose usage charge was reversed to staff", async () => {
+    const t = await setup();
+    const pro = await t.plan("pro", PRO);
+    await changePlan(db, t.actor, t.customer, pro, "2026-09-01", SEPTEMBER);
+    await t.usage("40", "2026-10-10T00:00:00Z");
+    const charged = await chargeMonth(
+      db,
+      t.actor,
+      t.customer,
+      OCTOBER,
+      DECEMBER,
+    );
+    if (!charged.ok) throw new Error(charged.error);
+    const usageCharge = charged.entries.find((e) => e.kind === "usage_charge");
+    const reversed = await reverseLedgerEntry(db, t.actor, t.scope, {
+      entryId: usageCharge!.id,
+      description: "Billed by hand",
+    });
+    expect(reversed.ok).toBe(true);
+    await t.usage("10", "2026-10-11T00:00:00Z");
+    const result = await chargeMonth(
+      db,
+      t.actor,
+      t.customer,
+      OCTOBER,
+      DECEMBER,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      posted: false,
+      trueUp: false,
+      reversed: true,
+    });
+    expect(
+      (await ledger(t.customer.id)).filter((e) => e.kind === "usage_true_up"),
+    ).toEqual([]);
+  });
+
+  it("keeps a true-up to its month, its plan and a key", async () => {
+    const t = await setup();
+    const pro = await t.plan("pro", PRO);
+    const base = {
+      organizationId: t.organization.id,
+      customerId: t.customer.id,
+      kind: "usage_true_up" as const,
+      amountUsd: "1.000000",
+      usageCostUsd: "1.000000",
+      description: "x",
+      createdBy: "test",
+    };
+    for (const values of [
+      { ...base, planId: pro.id, entryKey: `k-${randomUUID()}` },
+      { ...base, period: OCTOBER, entryKey: `k-${randomUUID()}` },
+      { ...base, period: OCTOBER, planId: pro.id },
+      {
+        ...base,
+        period: OCTOBER,
+        planId: pro.id,
+        usageCostUsd: null,
+        entryKey: `k-${randomUUID()}`,
+      },
+    ]) {
+      await expect(
+        db.insert(billingLedgerEntries).values(values),
+      ).rejects.toThrow();
+    }
   });
 });
 

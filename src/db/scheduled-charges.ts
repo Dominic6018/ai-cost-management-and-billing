@@ -15,6 +15,8 @@ export interface MonthlyChargesSummary {
   month: string;
   charged: number;
   alreadyCharged: number;
+  /** Customers billed for usage recorded after the month was charged. */
+  trueUps: number;
   /** Customers held back because some of the month's usage has no price. */
   heldForUnpricedUsage: number;
   creditApplied: number;
@@ -25,7 +27,7 @@ export interface MonthlyChargesSummary {
  * then applies their credit: what `npm run billing -- charge` does for one
  * organization. Safe to run every day: a month is charged once per
  * customer, so later runs only charge those held back before, once their
- * usage is priced.
+ * usage is priced, and bill usage recorded since a month was charged.
  */
 export async function runMonthlyCharges<
   TQueryResult extends PgQueryResultHKT,
@@ -43,6 +45,7 @@ export async function runMonthlyCharges<
     month,
     charged: 0,
     alreadyCharged: 0,
+    trueUps: 0,
     heldForUnpricedUsage: 0,
     creditApplied: 0,
   };
@@ -66,7 +69,8 @@ export async function runMonthlyCharges<
         if (result.error === "unpriced_usage") summary.heldForUnpricedUsage++;
         continue;
       }
-      if (result.posted) summary.charged++;
+      if (result.trueUp) summary.trueUps++;
+      else if (result.posted) summary.charged++;
       else summary.alreadyCharged++;
       const credit = await applyCredits(db, actor, customer, now);
       if (credit.appliedMicros > 0n) summary.creditApplied++;

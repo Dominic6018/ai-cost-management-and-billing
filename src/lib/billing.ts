@@ -203,7 +203,8 @@ export const monthLabel = (startsOn: string) => startsOn.slice(0, 7);
  * An entry's description as the customer reads it, on the portal and on
  * Stripe invoices. A usage charge's own description is written for staff
  * and spells out the AI API cost and the plan's multiplier, so customers
- * see just its month instead. Applied credit's description counts the
+ * see just its month instead, and a true-up for usage recorded after the
+ * month was charged reads "Usage adjustment" and its month. Applied credit's description counts the
  * grants it came from, which means nothing to a customer, so it reads
  * "Prepaid credit applied". Everything else is shown as written.
  */
@@ -213,6 +214,11 @@ export function customerDescription(entry: {
   period: string | null;
 }): string {
   if (entry.kind === "credit_applied") return "Prepaid credit applied";
+  if (entry.kind === "usage_true_up") {
+    return entry.period
+      ? `Usage adjustment, ${monthLabel(entry.period)}`
+      : "Usage adjustment";
+  }
   if (entry.kind !== "usage_charge") return entry.description;
   return entry.period ? `Usage, ${monthLabel(entry.period)}` : "Usage";
 }

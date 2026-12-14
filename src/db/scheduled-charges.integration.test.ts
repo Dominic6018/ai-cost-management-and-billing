@@ -9,7 +9,13 @@ import { COMMAND_LINE, type AuditActor } from "./audit";
 import { createBillingCustomer } from "./billing";
 import { changePlan, createBillingPlan } from "./billing-plans";
 import { runMonthlyCharges, SCHEDULED_JOB_LABEL } from "./scheduled-charges";
-import { auditLog, billingLedgerEntries, organizations } from "./schema";
+import {
+  auditLog,
+  billingLedgerEntries,
+  organizations,
+  projects,
+  usageEvents,
+} from "./schema";
 
 // Runs against the database in DATABASE_URL after `npm run db:migrate`.
 const client = postgres(parseEnv().DATABASE_URL, {
@@ -24,6 +30,10 @@ afterAll(async () => {
     await db
       .delete(auditLog)
       .where(inArray(auditLog.organizationId, organizationIds));
+    // Projects (and their usage) first: they don't cascade from organizations.
+    await db
+      .delete(projects)
+      .where(inArray(projects.organizationId, organizationIds));
     await db
       .delete(organizations)
       .where(inArray(organizations.id, organizationIds));
@@ -80,7 +90,8 @@ describe("the scheduled monthly charges", () => {
           createdBy: billingLedgerEntries.createdBy,
         })
         .from(billingLedgerEntries)
-        .where(eq(billingLedgerEntries.customerId, created.customer.id));
+        .where(eq(billingLedgerEntries.customerId, created.customer.id))
+        .orderBy(billingLedgerEntries.kind);
 
     const first = await runMonthlyCharges(db, NOVEMBER);
     expect(first.month).toBe("2026-10-01");
@@ -101,6 +112,47 @@ describe("the scheduled monthly charges", () => {
     );
     expect(second.alreadyCharged).toBeGreaterThanOrEqual(1);
     expect(await entries()).toHaveLength(1);
+
+    // October usage reported late is billed by the next day's run, once.
+    const [project] = await db
+      .insert(projects)
+      .values({
+        organizationId: organization.id,
+        name: "Scheduled",
+        slug: `it-${randomUUID()}`,
+      })
+      .returning();
+    await db.insert(usageEvents).values({
+      projectId: project.id,
+      provider: "openai",
+      model: "gpt-4.1",
+      inputTokens: 1,
+      outputTokens: 1,
+      costUsd: "5.000000",
+      customerId: "cus_scheduled",
+      occurredAt: new Date("2026-10-31T23:59:00Z"),
+    });
+    const third = await runMonthlyCharges(db, new Date("2026-11-04T03:00:00Z"));
+    expect(third.trueUps).toBeGreaterThanOrEqual(1);
+    const fourth = await runMonthlyCharges(
+      db,
+      new Date("2026-11-05T03:00:00Z"),
+    );
+    expect(fourth.alreadyCharged).toBeGreaterThanOrEqual(1);
+    expect(await entries()).toEqual([
+      {
+        kind: "plan_fee",
+        amountUsd: "19.000000",
+        period: "2026-10-01",
+        createdBy: SCHEDULED_JOB_LABEL,
+      },
+      {
+        kind: "usage_true_up",
+        amountUsd: "5.000000",
+        period: "2026-10-01",
+        createdBy: SCHEDULED_JOB_LABEL,
+      },
+    ]);
 
     const [audited] = await db
       .select({ actorLabel: auditLog.actorLabel })

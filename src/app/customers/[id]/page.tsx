@@ -42,6 +42,7 @@ const REVERSIBLE: ReadonlySet<BillingEntryKind> = new Set([
   "adjustment",
   "plan_fee",
   "usage_charge",
+  "usage_true_up",
   "payment",
 ]);
 
