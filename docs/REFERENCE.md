@@ -190,6 +190,8 @@ docs/ROADMAP.md   Development roadmap
 
 - **projects**: a grouping of usage (app, team, or environment) with an optional monthly budget, an optional run budget (the most any one `run_id` may spend in total), and optional run limits on steps and seconds.
 - **run_stops**: runs stopped by a run limit, with the reason and what the run had reached; a resumed stop keeps its record.
+- **circuit_breakers**: the state of each project's spend circuit breaker per scope (the project, a customer or a run): closed, open until a retry time, or half-open, with when it last opened and why. A row exists once a scope first trips.
+- **reconciliation_runs** and **reconciliation_lines**: stored comparisons of recorded cost with a provider's bill, one run per provider and period, with a line per day and model, web search and untracked cost, each matched, different, pending or unsupported. Install-wide, with no organization.
 - **organizations**: who projects and accounts belong to. Every dashboard page, export and project action is limited to the signed-in account's organization. Projects and accounts go in the default organization unless told otherwise.
 - **model_pricing**: USD-per-million-token prices per provider/model, versioned by `effective_from`/`effective_to` so historical costs stay accurate when prices change, with a `service_tier` (`standard`, `flex` or `fast`): each tier has its own rates and history, unique per provider, model, tier and start. Optional columns hold a cache-write rate, a separate rate for 1-hour cache writes (`cache_write_1h_per_mtok_usd`; Anthropic charges 2× input for those, against 1.25× for 5-minute writes, and without it they're billed at the cache-write rate), a batch multiplier (`batch_multiplier`, the share of the standard price a Batch API request costs, every rate included; null when batch isn't priced), a web search price (`web_search_per_1k_usd`, USD per 1,000 server-side searches: $10 for every Claude model, the same in fast mode and not discounted for batch; null when searches aren't priced), audio token rates (`audio_input_per_mtok_usd`, `cached_audio_input_per_mtok_usd` and `audio_output_per_mtok_usd`, for audio and realtime models, which bill audio far above text; input and output come together, cached audio falls back to audio input, and the long-prompt tier doesn't change them; null when audio isn't priced), image token rates (`image_input_per_mtok_usd`, `cached_image_input_per_mtok_usd` and `image_output_per_mtok_usd`, for image generation models; each is optional and falls back to the matching text rate, as vision models bill image input as text), and a **prompt-length tier**: a token threshold plus a second set of rates. A request with more input tokens than the threshold (counting cached and cache-write tokens) pays the long rates for every token, including output. A database check makes sure a threshold always comes with long input and output rates. Each price also records `source_url`, the page it was read from, and `checked_on`, the day it was last checked there (null for rows recorded before they existed), and `recorded_by`, the user who added it from `/prices/new` (null for seeded prices, and set to null if the account is deleted). A price ended without a replacement also records `end_source_url`, `end_checked_on` and `ended_by`.
 - **usage_events**: individual requests with per-unit usage (`image_count`, `image_tier`, `megapixels`, `compute_seconds`, `request_units`, all zero or null by default) and its cost (`unit_cost_usd`, part of `cost_usd`), token counts (including cached and cache-write input tokens, and how many of the writes used the longer lifetime: Anthropic's 1-hour or OpenAI's 12-hour writes), the service tier (`standard`, `batch`, `flex` or `fast`), web searches (`web_search_requests`) and their cost (`web_search_cost_usd`, part of `cost_usd`), audio tokens (`audio_input_tokens`, `cached_audio_input_tokens` and `audio_output_tokens`) and image tokens (`image_input_tokens`, `cached_image_input_tokens` and `image_output_tokens`), parts of the input, cached and output counts, computed `cost_usd`, and an optional provider `request_id` for de-duplication.
@@ -254,16 +256,16 @@ npm run user -- revoke-sessions --email you@example.com     # sign out everywher
 
 Every dashboard page has the same navigation bar, with the account and **Sign out**:
 
-| Section      | Pages                                                          |
-| ------------ | -------------------------------------------------------------- |
-| Overview     | `/overview`: spend today, this month and over 30 days          |
-| Usage        | `/usage` events, `/spend` over time, `/breakdown` by attribute |
-| Insights     | `/changes` why spend changed, `/savings` savings estimates     |
-| Customers    | `/revenue` revenue and AI API cost per customer                |
-| Budgets      | `/projects`, with each project's budgets                       |
-| Prices       | `/prices`                                                      |
-| Integrations | `/ingestion` ingestion health                                  |
-| Team         | `/team` accounts and `/audit` audit log, for admins            |
+| Section      | Pages                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------- |
+| Overview     | `/overview`: spend today, this month and over 30 days                                         |
+| Usage        | `/usage` events, `/spend` over time, `/breakdown` by attribute                                |
+| Insights     | `/changes` why spend changed, `/savings` savings estimates                                    |
+| Customers    | `/revenue` revenue and AI API cost per customer                                               |
+| Budgets      | `/projects`, with each project's budgets                                                      |
+| Prices       | `/prices`                                                                                     |
+| Integrations | `/ingestion` ingestion health; `/reconciliation` provider bills (default-organization admins) |
+| Team         | `/team` accounts and `/audit` audit log, for admins                                           |
 
 The current section and page are marked, and a section's pages show beneath it. Sections an account's role can't open aren't shown.
 
@@ -706,8 +708,13 @@ It prints billed, recorded and the difference per UTC day (and per model for Ant
 - It needs an **Admin key** (Anthropic `sk-ant-admin...`, OpenAI `sk-admin-...`); regular API keys are rejected. The key is used for this one request and never stored.
 - Both reports cover the **whole provider organization**, so they're compared with all projects' usage of that provider.
 - **OpenAI is compared per day, not per model.** Its costs API has no model field; costs are grouped by `line_item`, a free-text billing label, so the command lists each day's line items under the table instead of guessing models from them. OpenAI's totals also include charges the tracker doesn't record, such as images, tools, storage and fine-tuning, which the line items make visible.
-- It **only reads**: nothing is written to the database. `--report-file` compares a saved report (JSON from the API) instead of fetching one.
-- Anthropic's report omits Priority Tier costs, and its data can lag by a few minutes.
+- It **saves each run** for the [Provider bills](#provider-bills) page: the provider, the period, the result and one line per day and model, plus web search and untracked costs. Running the same provider and period again replaces the earlier run, so the page holds one result per period. `--dry-run` prints without saving. Usage is never changed. `--report-file` compares a saved report (JSON from the API) instead of fetching one.
+- **Days still being reported are pending, not different.** Providers finish a day late: Anthropic's latest day can be incomplete, OpenAI's daily buckets fill in during the next day, and Google's export backfills for days. A day is final 24 hours after it ends for Anthropic and OpenAI, and 72 hours for Google; until then its row is marked `pending` and isn't counted as a difference. A run is `different` if any final row is beyond the tolerance, otherwise `pending` if any row is pending, otherwise `matched`. Run the same period again later to settle it.
+- Anthropic's report omits Priority Tier costs.
+
+### Provider bills
+
+`/reconciliation` lists the stored runs, newest first: provider, period, result, billed, recorded, difference and untracked costs. Open one to see its lines, differences first. Provider accounts cover the whole install, so the page is for admins of the default organization only, like changing prices. Nothing runs on a schedule yet: run the command, for example daily from cron, to keep it current.
 
 ### Gemini on Google Cloud
 

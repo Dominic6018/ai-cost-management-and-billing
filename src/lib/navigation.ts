@@ -56,7 +56,14 @@ export const NAV_SECTIONS: NavSection[] = [
   { label: "Prices", links: [{ href: "/prices", label: "Prices" }] },
   {
     label: "Integrations",
-    links: [{ href: "/ingestion", label: "Ingestion health" }],
+    links: [
+      { href: "/ingestion", label: "Ingestion health" },
+      {
+        href: "/reconciliation",
+        label: "Provider bills",
+        permission: "reconciliation:read",
+      },
+    ],
   },
   {
     label: "Team",

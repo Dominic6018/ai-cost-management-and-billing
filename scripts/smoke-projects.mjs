@@ -175,6 +175,7 @@ step("every dashboard page has the same navigation, marking where it is");
     ["/projects", "Budgets"],
     ["/prices", "Prices"],
     ["/ingestion", "Integrations"],
+    ["/reconciliation", "Integrations"],
   ]) {
     const result = await page(path);
     assert.equal(result.status, 200, `GET ${path}`);
@@ -692,6 +693,16 @@ step("ingestion health lists what each project sent today");
     text.includes(new Date().toISOString().slice(0, 10)),
     "today's usage is counted",
   );
+}
+
+step("provider bills explain what a pending day is");
+{
+  const result = await page("/reconciliation");
+  assert.equal(result.status, 200);
+  const text = result.html.replace(/<!-- -->/g, "");
+  assert.match(text, /Provider bills/);
+  assert.match(text, /shown as still reporting, not as different/);
+  assert.match(text, /Nothing here changes recorded usage/);
 }
 
 step("usage events are listed and filterable");
@@ -1492,6 +1503,14 @@ if (process.env.SMOKE_OTHER_ORG_EMAIL) {
   assert.equal(denied.status, 307, "GET /prices/new from another organization");
   assert.equal(new URL(denied.location, base).pathname, "/no-access");
   assert.doesNotMatch((await page("/prices")).html, /Add price/);
+  // Provider bills cover the whole install: not for another organization.
+  const bills = await page("/reconciliation");
+  assert.equal(
+    bills.status,
+    307,
+    "GET /reconciliation from another organization",
+  );
+  assert.equal(new URL(bills.location, base).pathname, "/no-access");
 
   const csv = await page("/usage/export");
   assert.equal(csv.status, 200);

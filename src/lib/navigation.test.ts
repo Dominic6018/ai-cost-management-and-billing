@@ -32,7 +32,22 @@ describe("navigationFor", () => {
       expect(hrefs).not.toContain("/audit");
       expect(hrefs).not.toContain("/team");
       expect(hrefs).not.toContain("/revenue/portal");
+      expect(hrefs).not.toContain("/reconciliation");
     }
+  });
+
+  it("shows provider bills only to admins of the default organization", () => {
+    const hrefs = (user: Parameters<typeof navigationFor>[0]) =>
+      navigationFor(user, "/overview").flatMap((s) =>
+        s.links.map((l) => l.href),
+      );
+    expect(hrefs(account("admin"))).toContain("/reconciliation");
+    expect(
+      hrefs({
+        role: "admin",
+        organizationId: "4f0c6c5e-2f7a-4b8e-9d1a-3c5e7f9a1b2c",
+      }),
+    ).not.toContain("/reconciliation");
   });
 
   it("marks the section holding the current page", () => {

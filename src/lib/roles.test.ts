@@ -27,6 +27,9 @@ describe("can", () => {
     ["admin", "portal:manage", true],
     ["member", "portal:manage", false],
     ["viewer", "portal:manage", false],
+    ["admin", "reconciliation:read", true],
+    ["member", "reconciliation:read", false],
+    ["viewer", "reconciliation:read", false],
   ] as const)("%s, %s: %s", (role, permission, allowed) => {
     expect(can(inDefault(role), permission)).toBe(allowed);
   });
@@ -46,6 +49,10 @@ describe("can", () => {
 
     it("can't change prices, even as an admin", () => {
       expect(can(admin, "prices:manage")).toBe(false);
+    });
+
+    it("can't see provider bills, which cover the whole install", () => {
+      expect(can(admin, "reconciliation:read")).toBe(false);
     });
   });
 });

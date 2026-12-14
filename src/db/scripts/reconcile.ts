@@ -13,12 +13,14 @@ import {
 } from "@/lib/openai-costs";
 import {
   formatMicros,
+  isPendingDay,
   parseAnthropicCostReport,
   reconcile,
   type BilledCost,
   type RecordedCost,
 } from "@/lib/reconcile";
 import { recordedDailyCost } from "../reconcile";
+import { saveReconciliation } from "../reconciliation-runs";
 
 const USAGE = `Usage:
   npm run reconcile -- --provider <anthropic|openai|google> --from <YYYY-MM-DD> [--to <YYYY-MM-DD>]
@@ -31,6 +33,9 @@ today is included.
 Options:
   --tolerance <percent>   Flag differences above this share of the billed
                           amount (default 2); differences under $0.01 never are
+  --dry-run               Print the comparison without saving it. Otherwise
+                          it is stored for the dashboard, replacing any
+                          earlier run for the same provider and period
   --report-file <path>    Read a saved report (one page of the provider's
                           JSON, or an array of pages) instead of calling the API.
                           Required for Google: the result of the BigQuery
@@ -76,6 +81,7 @@ async function main() {
       to: { type: "string" },
       tolerance: { type: "string" },
       "report-file": { type: "string" },
+      "dry-run": { type: "boolean", default: false },
       help: { type: "boolean", default: false },
     },
   });
@@ -183,6 +189,7 @@ async function main() {
       }));
     }
     const report = reconcile(billed, recorded, tolerance);
+    const now = new Date();
 
     const name = {
       anthropic: "Anthropic",
@@ -198,7 +205,11 @@ async function main() {
       billed: formatMicros(row.billedMicros),
       recorded: formatMicros(row.recordedMicros),
       diff: formatMicros(row.diffMicros),
-      "": row.flagged ? "CHECK" : "",
+      "": isPendingDay(provider, row.day, now)
+        ? "pending"
+        : row.flagged
+          ? "CHECK"
+          : "",
     }));
     if (table.length > 0) console.table(table);
     else console.log(`No ${name} costs billed or recorded.`);
@@ -233,12 +244,39 @@ async function main() {
       }
     }
     const { billedMicros, recordedMicros, diffMicros } = report.totals;
-    const flagged = report.rows.filter((row) => row.flagged).length;
+    // A gap on a day the provider is still reporting isn't a difference yet.
+    const flagged = report.rows.filter(
+      (row) => row.flagged && !isPendingDay(provider, row.day, now),
+    ).length;
     const unit = provider === "anthropic" ? "day/model" : "day";
     console.log(
       `\nTotal ${provider === "anthropic" ? "token " : ""}costs: billed ${formatMicros(billedMicros)}, recorded ${formatMicros(recordedMicros)}, diff ${formatMicros(diffMicros)}.` +
         `\n${flagged} of ${report.rows.length} ${unit} row(s) differ by more than ${tolerance}% (and at least $0.01).`,
     );
+    if (report.rows.some((row) => isPendingDay(provider, row.day, now))) {
+      console.log(
+        `Rows marked pending are days ${name} may still be reporting: a gap there is not yet a difference.`,
+      );
+    }
+    if (values["dry-run"]) {
+      console.log("Not saved (--dry-run).");
+    } else {
+      const saved = await saveReconciliation(
+        drizzle(client),
+        {
+          provider,
+          from: fromDay,
+          to: toDay,
+          tolerancePercent: tolerance,
+          source: reportFile ? "file" : "api",
+          report,
+        },
+        now,
+      );
+      console.log(
+        `Saved as ${saved.status} (${saved.lines} line(s)), replacing any earlier run for this period. See /reconciliation.`,
+      );
+    }
   } finally {
     await client.end();
   }

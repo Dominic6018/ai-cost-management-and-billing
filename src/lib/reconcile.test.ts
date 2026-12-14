@@ -6,8 +6,10 @@ import {
 import {
   centsToMicros,
   formatMicros,
+  isPendingDay,
   parseAnthropicCostReport,
   reconcile,
+  reconciliationLines,
   type BilledCost,
 } from "./reconcile";
 
@@ -399,5 +401,122 @@ describe("fetchAnthropicCostReport", () => {
     expect(error).toBeInstanceOf(CostReportError);
     expect(error).toMatchObject({ status: 401 });
     expect((error as Error).message).toMatch(/Admin API key/);
+  });
+});
+
+describe("isPendingDay", () => {
+  it("waits a day after the day ends for Anthropic and OpenAI, three for Google", () => {
+    // 2026-12-01 ends at 2026-12-02T00:00Z.
+    const at = (iso: string) => new Date(iso);
+    expect(
+      isPendingDay("anthropic", "2026-12-01", at("2026-12-02T23:59:59Z")),
+    ).toBe(true);
+    expect(
+      isPendingDay("anthropic", "2026-12-01", at("2026-12-03T00:00:00Z")),
+    ).toBe(false);
+    expect(
+      isPendingDay("openai", "2026-12-01", at("2026-12-03T00:00:00Z")),
+    ).toBe(false);
+    expect(
+      isPendingDay("google", "2026-12-01", at("2026-12-04T23:59:59Z")),
+    ).toBe(true);
+    expect(
+      isPendingDay("google", "2026-12-01", at("2026-12-05T00:00:00Z")),
+    ).toBe(false);
+  });
+});
+
+describe("reconciliationLines", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const billed: BilledCost[] = [
+    // Settled and $7 apart: different.
+    { day: "2026-12-01", model: "m", costType: "tokens", micros: 107_000_000n },
+    // Settled and equal: matched.
+    { day: "2026-12-02", model: "m", costType: "tokens", micros: 5_000_000n },
+    // Yesterday, far apart: pending, not different.
+    { day: "2026-12-09", model: "m", costType: "tokens", micros: 50_000_000n },
+    {
+      day: "2026-12-01",
+      model: null,
+      costType: "code_execution",
+      micros: 300_000n,
+    },
+  ];
+  const recorded = [
+    {
+      day: "2026-12-01",
+      model: "m",
+      micros: 100_000_000n,
+      webSearchMicros: 0n,
+    },
+    { day: "2026-12-02", model: "m", micros: 5_000_000n, webSearchMicros: 0n },
+    { day: "2026-12-09", model: "m", micros: 1_000_000n, webSearchMicros: 0n },
+  ];
+
+  it("marks days still being reported pending and other costs unsupported", () => {
+    const { lines, status } = reconciliationLines(
+      reconcile(billed, recorded),
+      "anthropic",
+      "2026-12-09",
+      now,
+    );
+    expect(lines.map((l) => [l.kind, l.day, l.status, l.diffMicros])).toEqual([
+      ["tokens", "2026-12-01", "different", -7_000_000n],
+      ["tokens", "2026-12-02", "matched", 0n],
+      ["tokens", "2026-12-09", "pending", -49_000_000n],
+      ["other", null, "unsupported", -300_000n],
+    ]);
+    expect(status).toBe("different");
+  });
+
+  it("is pending, not matched, while a gap is on a day still being reported", () => {
+    const { status } = reconciliationLines(
+      reconcile(billed.slice(1, 3), recorded.slice(1)),
+      "anthropic",
+      "2026-12-09",
+      now,
+    );
+    expect(status).toBe("pending");
+  });
+
+  it("is matched when every settled line is within tolerance", () => {
+    const { status } = reconciliationLines(
+      reconcile(billed.slice(1, 2), recorded.slice(1, 2)),
+      "anthropic",
+      "2026-12-02",
+      now,
+    );
+    expect(status).toBe("matched");
+  });
+
+  it("compares web search over the period, pending while its last day is", () => {
+    const search: BilledCost = {
+      day: "2026-12-02",
+      model: null,
+      costType: "web_search",
+      micros: 20_000n,
+    };
+    const lines = (lastDay: string) =>
+      reconciliationLines(
+        reconcile(
+          [search],
+          [
+            {
+              day: "2026-12-02",
+              model: "m",
+              micros: 0n,
+              webSearchMicros: 10_000n,
+            },
+          ],
+        ),
+        "anthropic",
+        lastDay,
+        now,
+      ).lines.find((l) => l.kind === "web_search");
+    expect(lines("2026-12-02")).toMatchObject({
+      status: "different",
+      diffMicros: -10_000n,
+    });
+    expect(lines("2026-12-09")?.status).toBe("pending");
   });
 });
