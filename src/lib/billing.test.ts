@@ -333,6 +333,17 @@ describe("customerDescription", () => {
     ).toBe("Usage");
   });
 
+  it("calls a true-up a usage adjustment for its month, never its cost", () => {
+    expect(
+      customerDescription({
+        kind: "usage_true_up",
+        description:
+          "Usage recorded after 2026-10 was charged: $50.000000 AI API cost in total",
+        period: "2026-10-01",
+      }),
+    ).toBe("Usage adjustment, 2026-10");
+  });
+
   it("calls applied credit what it is, without counting grants", () => {
     expect(
       customerDescription({

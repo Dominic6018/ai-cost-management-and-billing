@@ -46,7 +46,11 @@ export async function getRevenueInputs(
         ne(billingLedgerEntries.kind, "credit_applied"),
         or(
           and(
-            inArray(billingLedgerEntries.kind, ["plan_fee", "usage_charge"]),
+            inArray(billingLedgerEntries.kind, [
+              "plan_fee",
+              "usage_charge",
+              "usage_true_up",
+            ]),
             eq(billingLedgerEntries.period, month),
           ),
           and(

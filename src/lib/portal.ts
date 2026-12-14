@@ -23,6 +23,7 @@ export const ENTRY_KIND_LABELS: Record<BillingEntryKind, string> = {
   reversal: "Correction",
   plan_fee: "Plan fee",
   usage_charge: "Usage",
+  usage_true_up: "Usage adjustment",
   credit_applied: "Credit applied",
   payment: "Payment",
 };

@@ -3,8 +3,10 @@ import Link from "next/link";
 import { DashboardShell } from "../dashboard-shell";
 import { db } from "@/db";
 import { customersOnPlans } from "@/db/billing-charges";
+import { findLateUsage } from "@/db/late-usage";
 import { requireUser } from "@/lib/auth";
 import { monthLabel } from "@/lib/billing";
+import { formatStatementUsd } from "@/lib/portal";
 import { finishedMonths } from "@/lib/month-end";
 import { can } from "@/lib/roles";
 import { parseStripeConfig } from "@/lib/stripe";
@@ -53,11 +55,15 @@ export default async function MonthEndPage() {
   const now = new Date();
   const months = finishedMonths(now);
   const lastMonth = `${months[0]}-01`;
-  const onPlans = await customersOnPlans(
-    db,
-    { organizationId: user.organizationId },
-    lastMonth,
-  );
+  const scope = { organizationId: user.organizationId };
+  const [onPlans, late] = await Promise.all([
+    customersOnPlans(db, scope, lastMonth),
+    findLateUsage(
+      db,
+      scope,
+      months.map((m) => `${m}-01`),
+    ),
+  ]);
   const stripe = parseStripeConfig();
 
   return (
@@ -78,12 +84,89 @@ export default async function MonthEndPage() {
         )}
       </div>
 
+      {late.length > 0 && (
+        <section
+          aria-labelledby="late-usage"
+          className="flex flex-col gap-3 card p-5"
+          data-testid="late-usage"
+        >
+          <h2 id="late-usage" className="section-title">
+            Usage recorded after its month was charged
+          </h2>
+          <p className="max-w-2xl text-sm text-secondary">
+            These months were charged before all their usage arrived. Charging
+            the month again bills the difference once, as a usage adjustment;
+            customers see &quot;Usage adjustment&quot; and the month, never the
+            AI API cost.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line">
+                <tr>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Customer
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Month
+                  </th>
+                  <th scope="col" className="py-2 pr-4 text-right font-medium">
+                    AI API cost now
+                  </th>
+                  <th scope="col" className="py-2 pr-4 text-right font-medium">
+                    Usage billed
+                  </th>
+                  <th scope="col" className="py-2 text-right font-medium">
+                    Not yet billed
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {late.map((row) => (
+                  <tr
+                    key={`${row.customerId}|${row.month}`}
+                    className="border-b border-line last:border-0"
+                  >
+                    <td className="py-2 pr-4">
+                      <Link
+                        href={`/customers/${row.customerId}`}
+                        className="underline"
+                      >
+                        {row.name}
+                      </Link>{" "}
+                      <span className="text-secondary">({row.externalId})</span>
+                    </td>
+                    <td className="py-2 pr-4 tabular-nums">
+                      {monthLabel(row.month)}
+                    </td>
+                    <td className="py-2 pr-4 text-right tabular-nums">
+                      {formatStatementUsd(row.costMicros)}
+                    </td>
+                    <td className="py-2 pr-4 text-right tabular-nums">
+                      {formatStatementUsd(row.billedMicros)}
+                    </td>
+                    <td className="py-2 text-right font-medium tabular-nums">
+                      {formatStatementUsd(row.dueMicros)}
+                      {row.unpriced > 0 && (
+                        <span className="block text-xs font-normal text-secondary">
+                          held: {row.unpriced} unpriced request(s)
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+
       <Step number={1} title="Charge the month">
         <p className="max-w-2xl text-sm text-secondary">
           Posts each customer&apos;s plan fee and usage beyond what it includes
           to their ledger, then applies any prepaid credit. A customer with
           usage that has no price yet is held back, so they&apos;re never billed
-          on a cost that&apos;s short.
+          on a cost that&apos;s short. Charging a month again bills only usage
+          recorded since it was charged, once.
         </p>
         {canManage && (
           <RunForm

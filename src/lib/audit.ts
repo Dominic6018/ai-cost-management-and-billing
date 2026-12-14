@@ -63,6 +63,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "circuit.opened": "Circuit breaker opened",
   "circuit.closed": "Circuit breaker closed",
   "circuit.reset": "Reset circuit breaker",
+  "billing.usage_trued_up": "Billed late usage",
 };
 
 const PROJECT_FIELDS = [

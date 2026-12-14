@@ -12,7 +12,7 @@ import {
 } from "@/db/billing-stripe";
 import type { BillingCustomer } from "@/db/schema";
 import { requirePermission } from "@/lib/auth";
-import { monthLabel } from "@/lib/billing";
+import { monthLabel, parseSignedDecimal } from "@/lib/billing";
 import {
   parseChargeMonth,
   type MonthEndRow,
@@ -58,6 +58,7 @@ export async function chargeMonthAction(
   }
   const rows: MonthEndRow[] = [];
   let posted = 0;
+  let trueUps = 0;
   let held = 0;
   for (const customer of customers) {
     const result = await chargeMonth(db, actor, customer, month, now);
@@ -88,6 +89,23 @@ export async function chargeMonthAction(
       credit.appliedMicros > 0n
         ? `, credit applied ${usd(credit.appliedMicros)}`
         : "";
+    if (result.trueUp) {
+      trueUps += 1;
+      rows.push({
+        customer: who(customer),
+        detail: `Late usage billed: ${usd(parseSignedDecimal(result.entries[0].amountUsd))} recorded after the month was charged (${terms})${applied}`,
+        tone: "done",
+      });
+      continue;
+    }
+    if (result.reversed) {
+      rows.push({
+        customer: who(customer),
+        detail: `Usage recorded since the month was charged isn't billed, because its usage charge was reversed. Add an adjustment if it's owed.${applied}`,
+        tone: "warning",
+      });
+      continue;
+    }
     if (result.posted) posted += 1;
     rows.push({
       customer: who(customer),
@@ -101,6 +119,7 @@ export async function chargeMonthAction(
   return {
     summary:
       `${label}: ${posted} customer(s) charged` +
+      (trueUps > 0 ? `, ${trueUps} billed for late usage` : "") +
       (held > 0 ? `, ${held} held back by unpriced usage` : "") +
       ".",
     rows,

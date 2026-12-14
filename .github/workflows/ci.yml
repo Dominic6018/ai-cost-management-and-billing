@@ -767,6 +767,22 @@ jobs:
           npm run --silent billing -- charge --month "$LAST" --customer "$C2" | grep -q "already charged$"
           npm run --silent billing -- customers | grep -qF "$C2  CI charged  balance \$66.000000  2 entries"
           test "$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM audit_log WHERE action = 'billing.charged' AND target = '$C2'")" = 1
+          # Usage recorded after a month was charged is billed once, as a true-up
+          C3="cus-ci-late-$GITHUB_RUN_ID"
+          npm run --silent billing -- customer-add --customer "$C3" --name "CI late"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO billing_subscriptions (organization_id, customer_id, plan_id, starts_on, ends_on) SELECT c.organization_id, c.id, p.id, '$LAST-01', '$FIRST' FROM billing_customers c JOIN billing_plans p ON p.organization_id = c.organization_id WHERE c.external_id = '$C3' AND p.slug = '$P'"
+          late_usage() { psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "INSERT INTO usage_events (project_id, provider, model, input_tokens, output_tokens, cost_usd, occurred_at, customer_id) SELECT id, 'openai', 'gpt-4.1', 1000, 100, $1, '$LAST-20T12:00:00Z', '$C3' FROM projects WHERE slug = 'sample-app'"; }
+          late_usage 30
+          npm run --silent billing -- charge --month "$LAST" --customer "$C3" > late.log
+          grep -qF "usage \$17.000000 (AI API cost \$30.000000, 1 request(s))  posted" late.log
+          # $34 x 1.25 = $42.50, less $20.50 included: $22, of which $17 was billed
+          late_usage 4
+          npm run --silent billing -- charge --month "$LAST" --customer "$C3" > late.log
+          grep -qF "late usage billed \$5.000000" late.log
+          npm run --silent billing -- charge --month "$LAST" --customer "$C3" > late.log
+          grep -q "already charged$" late.log
+          test "$(psql "$DATABASE_URL" -tAc "SELECT amount_usd FROM billing_ledger_entries e JOIN billing_customers c ON c.id = e.customer_id WHERE c.external_id = '$C3' AND e.kind = 'usage_true_up'")" = 5.000000
+          test "$(psql "$DATABASE_URL" -tAc "SELECT count(*) FROM audit_log WHERE action = 'billing.usage_trued_up' AND target = '$C3'")" = 1
           # Credit: granted once per key, applied to what's owed, refunded once
           EXPIRES=$(date -u -d "+1 year" +%Y-%m-%d)
           npm run --silent billing -- grant-credit --customer "$C2" --amount 50 --reason "Prepaid" --expires "$EXPIRES" --key "ci-credit-$GITHUB_RUN_ID" | tee grant.log
@@ -789,6 +805,8 @@ jobs:
           # billed, $30 of usage; applied credit isn't less revenue.
           npm run --silent billing -- revenue --month "$LAST" | tee revenue.log
           grep -qxF "$C2  revenue \$66.000000  AI API cost \$30.000000  revenue minus AI API cost \$36.000000 (54.5% of revenue)" revenue.log
+          # A true-up counts in the month it bills: $49 + $17 + $5
+          grep -qxF "$C3  revenue \$71.000000  AI API cost \$34.000000  revenue minus AI API cost \$37.000000 (52.1% of revenue)" revenue.log
           if grep -qi 'profit' revenue.log; then exit 1; fi
           # Stripe webhooks: a signed invoice.paid for a live invoice posts the
           # payment to the ledger once; a bad signature is refused.

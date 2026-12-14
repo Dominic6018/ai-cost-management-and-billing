@@ -67,8 +67,9 @@ The usage charge is rounded half up to the micro-dollar once; nothing else is ro
 
 - **Finished months only.** The current month and later ones are refused.
 - **Never on a short cost.** If any of the customer's usage that month has no price yet, the customer isn't charged: add the price and run `npm run reprice`, then charge again. The command exits non-zero when this happens, so a scheduled run is noticed.
-- **Once per month.** Once a month has a fee or usage entry for a customer, charging it again returns those entries and posts nothing, and the database refuses a second fee or usage charge for the same month, even from two runs at once. Usage recorded for a month after it was charged isn't charged automatically: add an adjustment. To redo a month, reverse its entries and post the corrections as adjustments.
-- Each customer is charged in its own transaction, with a `billing.charged` audit entry giving the amounts and the cost they came from.
+- **Once per month.** Once a month has a fee or usage entry for a customer, charging it again posts no second fee or usage charge, and the database refuses one for the same month, even from two runs at once. To redo a month, reverse its entries and post the corrections as adjustments.
+- **Late usage is billed once.** Usage recorded for a month after it was charged (a retry, a backfill or a slow exporter) raises what the month owes. Charging the month again, which the daily scheduled job does for last month, posts the difference as a **usage true-up**: the month's usage at the plan's multiplier, less its allowance, less every usage charge and true-up already posted for it. Its entry key names the usage cost it was based on, and runs are serialized per customer, so the same usage is never billed twice. Customers see it as "Usage adjustment" and its month, never the AI API cost. It waits while any of the month's usage is unpriced, and it isn't posted if the month's usage charge was reversed: that month is being billed by hand, and the run says there's late usage to look at. `/month-end` lists charged months among those it offers whose usage now owes more than was billed.
+- Each customer is charged in its own transaction, with a `billing.charged` audit entry giving the amounts and the cost they came from, or `billing.usage_trued_up` for a true-up, with what was billed before it.
 
 ## Prepaid credit
 
@@ -180,12 +181,12 @@ Working links are listed on the page and by `npm run billing -- portal-links`, w
 
 `/revenue` on the dashboard, and `npm run billing -- revenue --month 2026-10`, put each customer's revenue next to what their usage cost, for a UTC month:
 
-| Column                    | What it is                                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Revenue                   | What the ledger billed for the month: its plan fees and usage charges, and adjustments and reversals made during it       |
-| AI API cost               | The recorded cost of the customer's usage that month, across the organization's projects, as on the rest of the dashboard |
-| Revenue minus AI API cost | Revenue less AI API cost. It leaves out hosting, staff and every other cost, so it isn't profit and isn't called that     |
-| Share of revenue          | That difference as a share of revenue, rounded toward zero to a tenth of a percent; blank without revenue                 |
+| Column                    | What it is                                                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Revenue                   | What the ledger billed for the month: its plan fees, usage charges and true-ups, and adjustments and reversals made during it |
+| AI API cost               | The recorded cost of the customer's usage that month, across the organization's projects, as on the rest of the dashboard     |
+| Revenue minus AI API cost | Revenue less AI API cost. It leaves out hosting, staff and every other cost, so it isn't profit and isn't called that         |
+| Share of revenue          | That difference as a share of revenue, rounded toward zero to a tenth of a percent; blank without revenue                     |
 
 - **Applied credit isn't less revenue.** It's how a bill was paid. Give a discount as a negative adjustment instead.
 - **A month's charges count in that month,** even when they're posted early the next month. Adjustments and reversals count in the month they're made, so reversing last month's fee lowers this month's revenue.
@@ -254,6 +255,8 @@ Each command takes `--org <slug>` and uses the default organization without it. 
 | `... is already on <plan> from <month>.`        | Nothing to change; the customer is already on that plan then            |
 | `not charged: N request(s) have no price yet`   | Add the missing price, run `npm run reprice`, then charge again         |
 | `already charged`                               | The month was charged before; nothing new was posted                    |
+| `late usage billed $...`                        | Usage recorded since the month was charged was billed as a true-up      |
+| `usage recorded since ... isn't billed`         | The month's usage charge was reversed: add an adjustment if it's owed   |
 | `Applied credit can't be reversed ...`          | Grant new credit to correct applied credit                              |
 | `That credit has all been used or refunded.`    | Nothing is left of the grant to refund                                  |
 | `... hasn't finished`                           | Only months that are over can be charged                                |

@@ -829,6 +829,7 @@ export const AUDIT_ACTIONS = [
   "circuit.opened",
   "circuit.closed",
   "circuit.reset",
+  "billing.usage_trued_up",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -866,7 +867,7 @@ export const auditLog = pgTable(
     ),
     check(
       "audit_log_action_valid",
-      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset')`,
+      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset', 'billing.usage_trued_up')`,
     ),
   ],
 );
@@ -1479,6 +1480,8 @@ export const BILLING_ENTRY_KINDS = [
   "reversal",
   "plan_fee",
   "usage_charge",
+  // Usage recorded for a month after it was charged, billed later.
+  "usage_true_up",
   "credit_applied",
   "payment",
 ] as const;
@@ -1531,10 +1534,11 @@ export const billingLedgerEntries = pgTable(
     uniqueIndex("billing_ledger_entries_key_idx")
       .on(t.organizationId, t.entryKey)
       .where(sql`${t.entryKey} is not null`),
-    // A month's fee and usage are each charged at most once.
+    // A month's fee and usage are each charged at most once. True-ups
+    // can follow as late usage arrives, each once by its entry key.
     uniqueIndex("billing_ledger_entries_period_idx")
       .on(t.customerId, t.kind, t.period)
-      .where(sql`${t.period} is not null`),
+      .where(sql`${t.period} is not null and ${t.kind} <> 'usage_true_up'`),
     // An entry is reversed at most once.
     uniqueIndex("billing_ledger_entries_reverses_idx")
       .on(t.reversesEntryId)
@@ -1546,11 +1550,11 @@ export const billingLedgerEntries = pgTable(
     ),
     check(
       "billing_ledger_entries_kind_valid",
-      sql`${t.kind} in ('adjustment', 'reversal', 'plan_fee', 'usage_charge', 'credit_applied', 'payment')`,
+      sql`${t.kind} in ('adjustment', 'reversal', 'plan_fee', 'usage_charge', 'usage_true_up', 'credit_applied', 'payment')`,
     ),
     check(
       "billing_ledger_entries_charge_valid",
-      sql`(${t.kind} in ('plan_fee', 'usage_charge')) = (${t.period} is not null and ${t.planId} is not null) and (${t.period} is null or extract(day from ${t.period}) = 1) and (${t.kind} not in ('plan_fee', 'usage_charge') or ${t.amountUsd} > 0) and (${t.kind} = 'usage_charge') = (${t.usageCostUsd} is not null) and (${t.usageCostUsd} is null or ${t.usageCostUsd} >= 0)`,
+      sql`(${t.kind} in ('plan_fee', 'usage_charge', 'usage_true_up')) = (${t.period} is not null and ${t.planId} is not null) and (${t.period} is null or extract(day from ${t.period}) = 1) and (${t.kind} not in ('plan_fee', 'usage_charge', 'usage_true_up') or ${t.amountUsd} > 0) and (${t.kind} in ('usage_charge', 'usage_true_up')) = (${t.usageCostUsd} is not null) and (${t.kind} <> 'usage_true_up' or ${t.entryKey} is not null) and (${t.usageCostUsd} is null or ${t.usageCostUsd} >= 0)`,
     ),
     check("billing_ledger_entries_amount_valid", sql`${t.amountUsd} <> 0`),
     // Credits and payments reduce what's owed.

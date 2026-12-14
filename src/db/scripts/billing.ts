@@ -389,8 +389,13 @@ async function main() {
         }
         const { charges } = result;
         console.log(
-          `${prefix}  ${result.planSlug}: fee ${formatEntryUsd(charges.feeMicros)}, usage ${formatEntryUsd(charges.billableUsageMicros)} (AI API cost ${formatEntryUsd(result.usage.costMicros)}, ${result.usage.requests} request(s))  ${result.posted ? "posted" : result.entries.length > 0 ? "already charged" : "nothing to post"}`,
+          `${prefix}  ${result.planSlug}: fee ${formatEntryUsd(charges.feeMicros)}, usage ${formatEntryUsd(charges.billableUsageMicros)} (AI API cost ${formatEntryUsd(result.usage.costMicros)}, ${result.usage.requests} request(s))  ${result.trueUp ? `late usage billed ${formatEntryUsd(parseSignedDecimal(result.entries[0].amountUsd))}` : result.posted ? "posted" : result.entries.length > 0 ? "already charged" : "nothing to post"}`,
         );
+        if (result.reversed) {
+          console.log(
+            `${prefix}  usage recorded since the month was charged isn't billed: its usage charge was reversed, so add an adjustment if it's owed`,
+          );
+        }
         const credit = await applyCredits(db, actor, target);
         if (credit.appliedMicros > 0n) {
           console.log(

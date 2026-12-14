@@ -196,7 +196,7 @@ From the [cost control audit](PRODUCT_UPGRADE_AUDIT.md#cost-control-audit-15-dec
 - [x] F2: run limits on steps and duration, with stops that persist
 - [x] F3: spend circuit breaker per run, customer or project
 - [x] F4: stored reconciliation runs
-- [ ] F5: late usage after a month is charged
+- [x] F5: late usage after a month is charged
 - [ ] F6: billed versus collected revenue
 - [ ] F7: customer forecasts and budget run-out dates
 - [ ] F8: advisory model routing, after an owner decision

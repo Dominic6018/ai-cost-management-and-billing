@@ -351,7 +351,7 @@ Tokens are repriced by kind at each model's standard rates, without long-prompt 
 
 ### Month end
 
-`/month-end` runs a month's billing in three steps, for admins: **charge** a finished month (last month or the two before) to every customer on a plan that month, then apply their credit; **apply prepaid credit** for everyone who owes something; and **draft invoices in Stripe** for every entry not yet on one. Each shows what it did for every customer, and each is safe to run again: a month is charged once per customer, and an entry goes on one invoice. A customer with unpriced usage is held back rather than billed short. The Stripe step needs `STRIPE_SECRET_KEY` in the app's environment; without it, the page says how to set it up. Everyone can read the page; only admins see the buttons.
+`/month-end` runs a month's billing in three steps, for admins: **charge** a finished month (last month or the two before) to every customer on a plan that month, then apply their credit; **apply prepaid credit** for everyone who owes something; and **draft invoices in Stripe** for every entry not yet on one. Each shows what it did for every customer, and each is safe to run again: a month is charged once per customer, usage recorded after it was charged is billed once as a true-up, and an entry goes on one invoice. Charged months whose usage grew since are listed above the steps. A customer with unpriced usage is held back rather than billed short. The Stripe step needs `STRIPE_SECRET_KEY` in the app's environment; without it, the page says how to set it up. Everyone can read the page; only admins see the buttons.
 
 ### Plans
 
