@@ -1,10 +1,10 @@
+import { AuthShell } from "../../auth-shell";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { db } from "@/db";
 import { findUsableResetLink } from "@/db/password-reset";
 import { INVALID_RESET_MESSAGE } from "@/lib/password-reset";
 import { MIN_PASSWORD_LENGTH } from "@/lib/passwords";
-import { PRODUCT_NAME } from "@/lib/product";
 import { AcceptForm } from "../../invite/[token]/accept-form";
 import { resetPasswordAction } from "./actions";
 
@@ -27,10 +27,11 @@ export default async function ResetPasswordPage({
   const account = await findUsableResetLink(db, token);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4 py-12">
+    <AuthShell>
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-secondary">{PRODUCT_NAME}</p>
-        <h1 className="page-title">Set a new password</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Set a new password
+        </h1>
       </div>
       {account ? (
         <>
@@ -55,6 +56,6 @@ export default async function ResetPasswordPage({
           </Link>
         </>
       )}
-    </main>
+    </AuthShell>
   );
 }
