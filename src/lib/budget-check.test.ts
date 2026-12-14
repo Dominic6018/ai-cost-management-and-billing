@@ -4,6 +4,7 @@ import {
   decideBudgetCheck,
   microsToDecimal,
   parseBudgetCheckPayload,
+  runLimitReasons,
   type BudgetCheckInputs,
 } from "./budget-check";
 
@@ -151,6 +152,11 @@ describe("decideBudgetCheck", () => {
         heldUsd: "0.000000",
         remainingUsd: "0.750000",
         allowed: true,
+        steps: 0,
+        maxSteps: null,
+        startedAt: null,
+        maxSeconds: null,
+        stopped: null,
       },
       customer: null,
     });
@@ -240,5 +246,73 @@ describe("decideBudgetCheck", () => {
     );
     expect(unlimited.allowed).toBe(true);
     expect(unlimited.customer).toMatchObject({ plan: null, capUsd: null });
+  });
+});
+
+describe("runLimitReasons", () => {
+  const now = new Date("2026-12-15T12:00:00Z");
+  const limits = {
+    maxSteps: null,
+    maxSeconds: null,
+    steps: 0,
+    startedAt: null,
+    stop: null,
+  };
+
+  it("refuses nothing without limits", () => {
+    expect(runLimitReasons({ ...limits, steps: 1_000 }, now)).toEqual([]);
+  });
+
+  it("refuses the step after the last one allowed", () => {
+    expect(runLimitReasons({ ...limits, maxSteps: 3, steps: 2 }, now)).toEqual(
+      [],
+    );
+    expect(runLimitReasons({ ...limits, maxSteps: 3, steps: 3 }, now)).toEqual([
+      "run_steps",
+    ]);
+  });
+
+  it("refuses a run older than its time limit, not one exactly at it", () => {
+    const at = (seconds: number) => ({
+      ...limits,
+      maxSeconds: 60,
+      startedAt: new Date(now.getTime() - seconds * 1000),
+    });
+    expect(runLimitReasons(at(60), now)).toEqual([]);
+    expect(runLimitReasons(at(61), now)).toEqual(["run_duration"]);
+    // A run with no steps yet has no age.
+    expect(runLimitReasons({ ...limits, maxSeconds: 60 }, now)).toEqual([]);
+  });
+
+  it("always refuses a stopped run", () => {
+    expect(
+      runLimitReasons(
+        { ...limits, stop: { reason: "run_steps", stoppedAt: now } },
+        now,
+      ),
+    ).toEqual(["run_stopped"]);
+  });
+
+  it("reports the limits in the run's answer", () => {
+    const result = decideBudgetCheck(
+      { estimateMicros: 0n, runId: "run_1" },
+      {
+        monthlyBudgetUsd: null,
+        runBudgetUsd: null,
+        monthSpentUsd: "0",
+        runSpentUsd: "0",
+        runLimits: { ...limits, maxSteps: 2, steps: 2, startedAt: now },
+      },
+      now,
+    );
+    expect(result.allowed).toBe(false);
+    expect(result.reasons).toEqual(["run_steps"]);
+    expect(result.run).toMatchObject({
+      allowed: false,
+      steps: 2,
+      maxSteps: 2,
+      startedAt: now.toISOString(),
+      stopped: null,
+    });
   });
 });

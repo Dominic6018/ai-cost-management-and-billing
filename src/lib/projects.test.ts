@@ -12,6 +12,8 @@ const valid = {
   slug: "sample-app",
   monthlyBudgetUsd: "100",
   runBudgetUsd: "2",
+  runMaxSteps: "",
+  runMaxSeconds: "",
 };
 
 function errors(values: Record<string, string>) {
@@ -37,6 +39,8 @@ describe("parseProjectForm", () => {
         slug: "sample-app",
         monthlyBudgetUsd: "99.5",
         runBudgetUsd: null,
+        runMaxSteps: null,
+        runMaxSeconds: null,
       },
     });
   });

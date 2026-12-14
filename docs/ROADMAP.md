@@ -193,7 +193,7 @@ Billing works from the command line; this brings it to the dashboard, so the peo
 From the [cost control audit](PRODUCT_UPGRADE_AUDIT.md#cost-control-audit-15-december-2026) of December 2026: make the enforced paths hold when costs are unknown, late or larger than expected, stop runaway spend automatically, and keep reconciliation and late billing on record. Details and acceptance criteria are in [the plan](PRODUCT_UPGRADE_PLAN.md#phase-f-cost-control).
 
 - [x] F1: reservations stay correct with unpriced, late and over-estimate usage
-- [ ] F2: run limits on steps and duration, with stops that persist
+- [x] F2: run limits on steps and duration, with stops that persist
 - [ ] F3: spend circuit breaker per run, customer or project
 - [ ] F4: stored reconciliation runs
 - [ ] F5: late usage after a month is charged

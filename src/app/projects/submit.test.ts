@@ -9,6 +9,8 @@ const project: Project = {
   slug: "sample-app",
   monthlyBudgetUsd: null,
   runBudgetUsd: null,
+  runMaxSteps: null,
+  runMaxSeconds: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -24,6 +26,8 @@ const valid = form({
   slug: "sample-app",
   monthlyBudgetUsd: "",
   runBudgetUsd: "1.5",
+  runMaxSteps: "",
+  runMaxSeconds: "",
 });
 
 describe("submitProjectForm", () => {
@@ -35,7 +39,31 @@ describe("submitProjectForm", () => {
       slug: "sample-app",
       monthlyBudgetUsd: null,
       runBudgetUsd: "1.5",
+      runMaxSteps: null,
+      runMaxSeconds: null,
     });
+  });
+
+  it("saves run limits as whole numbers, and refuses others", async () => {
+    const save = vi.fn().mockResolvedValue({ ok: true, project });
+    await submitProjectForm(
+      form({ name: "A", slug: "a", runMaxSteps: " 50 ", runMaxSeconds: "900" }),
+      save,
+    );
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ runMaxSteps: 50, runMaxSeconds: 900 }),
+    );
+    for (const bad of ["0", "1.5", "-3", "ten", "99999999999"]) {
+      const result = await submitProjectForm(
+        form({ name: "A", slug: "a", runMaxSteps: bad }),
+        vi.fn(),
+      );
+      expect(result.ok, bad).toBe(false);
+      expect(
+        !result.ok && result.state.fieldErrors.runMaxSteps,
+        bad,
+      ).toBeTruthy();
+    }
   });
 
   it("does not save invalid values", async () => {
@@ -58,6 +86,8 @@ describe("submitProjectForm", () => {
           slug: "sample-app",
           monthlyBudgetUsd: "",
           runBudgetUsd: "1.5",
+          runMaxSteps: "",
+          runMaxSeconds: "",
         },
         fieldErrors: { slug: "Another project already uses this slug" },
       },

@@ -27,6 +27,8 @@ export async function submitProjectForm(
     slug: parsed.values.slug,
     monthlyBudgetUsd: parsed.values.monthlyBudgetUsd ?? "",
     runBudgetUsd: parsed.values.runBudgetUsd ?? "",
+    runMaxSteps: parsed.values.runMaxSteps?.toString() ?? "",
+    runMaxSeconds: parsed.values.runMaxSeconds?.toString() ?? "",
   };
   if (result.error === "slug_taken") {
     return {

@@ -15,7 +15,14 @@ interface ProjectFormProps {
   submitLabel: string;
 }
 
-const EMPTY = { name: "", slug: "", monthlyBudgetUsd: "", runBudgetUsd: "" };
+const EMPTY = {
+  name: "",
+  slug: "",
+  monthlyBudgetUsd: "",
+  runBudgetUsd: "",
+  runMaxSteps: "",
+  runMaxSeconds: "",
+};
 
 const inputClass =
   "w-full input px-3 py-2 " +
@@ -70,6 +77,20 @@ export function ProjectForm({
         hint="The most one agent run (one runId) may spend, enforced by the budget check API. Leave empty for no limit."
         state={state}
         inputProps={{ inputMode: "decimal", placeholder: "e.g. 2.00" }}
+      />
+      <Field
+        name="runMaxSteps"
+        label="Steps per run"
+        hint="The most reservations one run may make, retries included. A run that reaches it is stopped until an admin resumes it. Leave empty for no limit."
+        state={state}
+        inputProps={{ inputMode: "numeric", placeholder: "e.g. 50" }}
+      />
+      <Field
+        name="runMaxSeconds"
+        label="Seconds per run"
+        hint="How long a run may keep reserving, from its first reservation. A run past it is stopped until an admin resumes it. Leave empty for no limit."
+        state={state}
+        inputProps={{ inputMode: "numeric", placeholder: "e.g. 900" }}
       />
 
       <div className="flex items-center gap-3">

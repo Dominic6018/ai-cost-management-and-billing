@@ -184,12 +184,34 @@ export interface BudgetCap {
 export interface BudgetCheck {
   allowed: boolean;
   /** Why it was denied; empty when allowed. */
-  reasons: Array<"monthly_budget" | "run_budget" | "customer_limit">;
+  reasons: Array<
+    | "monthly_budget"
+    | "run_budget"
+    | "customer_limit"
+    /** The run was stopped by a run limit and hasn't been resumed. */
+    | "run_stopped"
+    /** The run has made as many reservations as the project allows. */
+    | "run_steps"
+    /** The run is older than the project allows. */
+    | "run_duration"
+  >;
   estimatedCostUsd: string;
   /** This UTC month against the project's monthly budget. */
   month: BudgetCap & { period: string };
-  /** The run against the project's run budget; null without a runId. */
-  run: (BudgetCap & { runId: string }) | null;
+  /** The run against the project's run budget and limits; null without a runId. */
+  run:
+    | (BudgetCap & {
+        runId: string;
+        /** Reservations made for the run since it was last resumed. */
+        steps: number;
+        maxSteps: number | null;
+        /** When the first of those was made. */
+        startedAt: string | null;
+        maxSeconds: number | null;
+        /** Why and when the run was stopped; null while it isn't. */
+        stopped: { reason: string; stoppedAt: string } | null;
+      })
+    | null;
   /**
    * The customer against their billing plan's monthly usage limit, across
    * the organization's projects; null without a customerId. `plan` is null

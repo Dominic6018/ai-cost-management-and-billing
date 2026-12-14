@@ -58,6 +58,8 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "billing.portal_link_revoked": "Revoked portal link",
   "unit_price.added": "Added unit price",
   "unit_price.ended": "Ended unit price",
+  "run.stopped": "Stopped run",
+  "run.resumed": "Resumed run",
 };
 
 const PROJECT_FIELDS = [
@@ -65,6 +67,8 @@ const PROJECT_FIELDS = [
   "slug",
   "monthlyBudgetUsd",
   "runBudgetUsd",
+  "runMaxSteps",
+  "runMaxSeconds",
 ] as const satisfies ReadonlyArray<keyof Project>;
 
 export function projectCreatedEntry(project: Project): AuditEntry {
@@ -75,6 +79,8 @@ export function projectCreatedEntry(project: Project): AuditEntry {
       name: project.name,
       monthlyBudgetUsd: project.monthlyBudgetUsd,
       runBudgetUsd: project.runBudgetUsd,
+      runMaxSteps: project.runMaxSteps,
+      runMaxSeconds: project.runMaxSeconds,
     },
   };
 }

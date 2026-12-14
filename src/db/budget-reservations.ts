@@ -6,14 +6,43 @@ import {
   microsToDecimal,
   type BudgetCheckResult,
 } from "@/lib/budget-check";
+import { toMicros } from "@/lib/budget";
 import type { ReserveRequest } from "@/lib/budget-reservations";
 import { getBudgetCheckInputs } from "./budget-check";
 import {
+  auditLog,
   billingCustomers,
   budgetReservations,
   projects,
+  runStops,
   type BudgetReservation,
+  type RunStopReason,
 } from "./schema";
+
+/** Who the audit log says stopped a run. */
+export const ENFORCEMENT_ACTOR = "budget enforcement";
+
+/**
+ * Why a refusal stops the run for good (until resumed), or null when it
+ * only refuses this step. Step and time limits always stop it; the run
+ * budget only once nothing is left, since a smaller step could still fit.
+ */
+export function runStopReason(
+  decision: BudgetCheckResult,
+): RunStopReason | null {
+  const run = decision.run;
+  if (!run || run.stopped) return null;
+  if (decision.reasons.includes("run_steps")) return "run_steps";
+  if (decision.reasons.includes("run_duration")) return "run_duration";
+  if (
+    decision.reasons.includes("run_budget") &&
+    run.remainingUsd !== null &&
+    toMicros(run.remainingUsd) <= 0n
+  ) {
+    return "run_budget";
+  }
+  return null;
+}
 
 export type ReserveResult =
   | {
@@ -48,7 +77,7 @@ export async function reserveBudget<
 ): Promise<ReserveResult> {
   return db.transaction(async (tx) => {
     const [project] = await tx
-      .select({ id: projects.id })
+      .select({ id: projects.id, organizationId: projects.organizationId })
       .from(projects)
       .where(eq(projects.id, projectId))
       .for("update");
@@ -117,6 +146,44 @@ export async function reserveBudget<
 
     const decision = decideBudgetCheck(request, inputs, now);
     if (!decision.allowed) {
+      // A run that has reached a limit is stopped in the database, under
+      // this lock, so every instance refuses it from now on, with a reason
+      // an admin can read.
+      const reason = request.runId ? runStopReason(decision) : null;
+      if (reason && request.runId && decision.run) {
+        const { runId, spentUsd, heldUsd, capUsd, steps, maxSteps } =
+          decision.run;
+        const details = {
+          spentUsd,
+          heldUsd,
+          runBudgetUsd: capUsd,
+          steps,
+          maxSteps,
+          startedAt: decision.run.startedAt,
+          maxSeconds: decision.run.maxSeconds,
+          refusedEstimateUsd: decision.estimatedCostUsd,
+        };
+        const [stop] = await tx
+          .insert(runStops)
+          .values({ projectId, runId, reason, details, stoppedAt: now })
+          .onConflictDoNothing()
+          .returning();
+        if (stop) {
+          await tx.insert(auditLog).values({
+            actorUserId: null,
+            actorLabel: ENFORCEMENT_ACTOR,
+            organizationId: project.organizationId,
+            occurredAt: now,
+            action: "run.stopped",
+            target: runId,
+            details: { projectId, reason, ...details },
+          });
+          decision.run.stopped = {
+            reason,
+            stoppedAt: now.toISOString(),
+          };
+        }
+      }
       return {
         ok: true,
         decision,

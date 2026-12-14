@@ -1,6 +1,10 @@
 import { and, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import type { BudgetCheckInputs, CustomerInputs } from "@/lib/budget-check";
+import type {
+  BudgetCheckInputs,
+  CustomerInputs,
+  RunLimitInputs,
+} from "@/lib/budget-check";
 import { spendWindows } from "@/lib/spend";
 import {
   billingCustomers,
@@ -8,6 +12,7 @@ import {
   billingSubscriptions,
   budgetReservations,
   projects,
+  runStops,
   usageEvents,
 } from "./schema";
 
@@ -52,6 +57,8 @@ export async function getBudgetCheckInputs(
     .select({
       monthlyBudgetUsd: projects.monthlyBudgetUsd,
       runBudgetUsd: projects.runBudgetUsd,
+      runMaxSteps: projects.runMaxSteps,
+      runMaxSeconds: projects.runMaxSeconds,
       monthSpentUsd: sum(
         sql`${usageEvents.occurredAt} >= ${monthStart}::timestamptz`,
       ),
@@ -67,10 +74,62 @@ export async function getBudgetCheckInputs(
     })
     .from(projects)
     .where(eq(projects.id, projectId));
-  if (!row || customerId === undefined) return row;
+  if (!row) return undefined;
+  const { runMaxSteps, runMaxSeconds, ...caps } = row;
   return {
-    ...row,
-    customer: await getCustomerInputs(db, projectId, customerId, now),
+    ...caps,
+    ...(runId !== undefined && {
+      runLimits: await getRunLimitInputs(db, projectId, runId, {
+        maxSteps: runMaxSteps,
+        maxSeconds: runMaxSeconds,
+      }),
+    }),
+    ...(customerId !== undefined && {
+      customer: await getCustomerInputs(db, projectId, customerId, now),
+    }),
+  };
+}
+
+/**
+ * A run's active stop, and its reservations since it was last resumed:
+ * how many, and when the first was made. Resuming restarts the count
+ * and the clock; spend against the run budget is never reset.
+ */
+export async function getRunLimitInputs(
+  db: Database,
+  projectId: string,
+  runId: string,
+  caps: { maxSteps: number | null; maxSeconds: number | null },
+): Promise<RunLimitInputs> {
+  const [stop] = await db
+    .select({ reason: runStops.reason, stoppedAt: runStops.stoppedAt })
+    .from(runStops)
+    .where(
+      and(
+        eq(runStops.projectId, projectId),
+        eq(runStops.runId, runId),
+        isNull(runStops.resumedAt),
+      ),
+    );
+  const resumed = sql`(select max(${runStops.resumedAt}) from ${runStops} where ${runStops.projectId} = ${projectId}::uuid and ${runStops.runId} = ${runId})`;
+  const [steps] = await db
+    .select({
+      count: sql<number>`count(*)::int`,
+      startedAt: sql<string | null>`min(${budgetReservations.createdAt})`,
+    })
+    .from(budgetReservations)
+    .where(
+      and(
+        eq(budgetReservations.projectId, projectId),
+        eq(budgetReservations.runId, runId),
+        sql`${budgetReservations.createdAt} > coalesce(${resumed}, '-infinity'::timestamptz)`,
+      ),
+    );
+  return {
+    ...caps,
+    steps: steps.count,
+    startedAt: steps.startedAt === null ? null : new Date(steps.startedAt),
+    stop: stop ?? null,
   };
 }
 

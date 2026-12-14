@@ -38,6 +38,8 @@ async function create(monthlyBudgetUsd: string | null = null) {
     slug: slug(),
     monthlyBudgetUsd,
     runBudgetUsd: null,
+    runMaxSteps: null,
+    runMaxSeconds: null,
   });
   if (!result.ok) throw new Error(`expected success, got ${result.error}`);
   createdIds.push(result.project.id);
@@ -66,6 +68,8 @@ describe("project data access", () => {
         slug: project.slug,
         monthlyBudgetUsd: null,
         runBudgetUsd: null,
+        runMaxSteps: null,
+        runMaxSeconds: null,
       }),
     ).toEqual({ ok: false, error: "slug_taken" });
   });
@@ -77,6 +81,8 @@ describe("project data access", () => {
       slug: project.slug,
       monthlyBudgetUsd: "250",
       runBudgetUsd: "2.5",
+      runMaxSteps: null,
+      runMaxSeconds: null,
     });
     if (!result.ok) throw new Error(`expected success, got ${result.error}`);
     expect(result.project.name).toBe("Renamed");
@@ -94,6 +100,8 @@ describe("project data access", () => {
       slug: project.slug,
       monthlyBudgetUsd: null,
       runBudgetUsd: null,
+      runMaxSteps: null,
+      runMaxSeconds: null,
     });
     expect(result.ok && result.project.monthlyBudgetUsd).toBeNull();
   });
@@ -107,6 +115,8 @@ describe("project data access", () => {
         slug: first.slug,
         monthlyBudgetUsd: null,
         runBudgetUsd: null,
+        runMaxSteps: null,
+        runMaxSeconds: null,
       }),
     ).toEqual({ ok: false, error: "slug_taken" });
   });
@@ -121,6 +131,8 @@ describe("project data access", () => {
           slug: slug(),
           monthlyBudgetUsd: null,
           runBudgetUsd: null,
+          runMaxSteps: null,
+          runMaxSeconds: null,
         }),
       ).toEqual({ ok: false, error: "not_found" });
     },

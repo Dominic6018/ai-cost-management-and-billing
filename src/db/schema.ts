@@ -70,6 +70,10 @@ export const projects = pgTable(
     }),
     // Optional cap on any one agent run's total spend (by run_id), in USD.
     runBudgetUsd: numeric("run_budget_usd", { precision: 12, scale: 2 }),
+    // Optional caps on one run's reservations (steps) and on how long it
+    // may keep reserving, from its first reservation; null means none.
+    runMaxSteps: integer("run_max_steps"),
+    runMaxSeconds: integer("run_max_seconds"),
     ...timestamps,
   },
   (t) => [
@@ -83,6 +87,10 @@ export const projects = pgTable(
     check(
       "projects_run_budget_non_negative",
       sql`${t.runBudgetUsd} IS NULL OR ${t.runBudgetUsd} >= 0`,
+    ),
+    check(
+      "projects_run_limits_positive",
+      sql`(${t.runMaxSteps} IS NULL OR ${t.runMaxSteps} > 0) AND (${t.runMaxSeconds} IS NULL OR ${t.runMaxSeconds} > 0)`,
     ),
   ],
 );
@@ -779,6 +787,8 @@ export const AUDIT_ACTIONS = [
   "billing.portal_link_revoked",
   "billing.customer_email_set",
   "account.password_reset_link_created",
+  "run.stopped",
+  "run.resumed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -816,7 +826,7 @@ export const auditLog = pgTable(
     ),
     check(
       "audit_log_action_valid",
-      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended')`,
+      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed')`,
     ),
   ],
 );
@@ -927,6 +937,10 @@ export const budgetReservations = pgTable(
     index("budget_reservations_usage_event_idx")
       .on(t.usageEventId)
       .where(sql`${t.usageEventId} is not null`),
+    // Serves a run's step count and start, for its limits.
+    index("budget_reservations_project_run_idx")
+      .on(t.projectId, t.runId, t.createdAt)
+      .where(sql`${t.runId} is not null`),
     // Serves the reservation health on /ingestion.
     index("budget_reservations_project_created_idx").on(
       t.projectId,
@@ -943,6 +957,56 @@ export const budgetReservations = pgTable(
     ),
   ],
 );
+
+export const RUN_STOP_REASONS = [
+  "run_budget",
+  "run_steps",
+  "run_duration",
+] as const;
+export type RunStopReason = (typeof RUN_STOP_REASONS)[number];
+
+/**
+ * Runs stopped because they reached a run limit. While a stop is active
+ * (not resumed), every budget check and reservation for the run is
+ * refused, whichever instance answers and across restarts. An admin
+ * resumes it; the row stays as the record of what happened.
+ */
+export const runStops = pgTable(
+  "run_stops",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    runId: text("run_id").notNull(),
+    reason: text("reason").$type<RunStopReason>().notNull(),
+    // What the run had reached: spend, steps, start time and the limits.
+    details: jsonb("details").$type<Record<string, unknown>>().notNull(),
+    stoppedAt: timestamp("stopped_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    resumedAt: timestamp("resumed_at", { withTimezone: true }),
+    // The account that resumed it, by email at the time.
+    resumedBy: text("resumed_by"),
+  },
+  (t) => [
+    // At most one active stop per run.
+    uniqueIndex("run_stops_active_idx")
+      .on(t.projectId, t.runId)
+      .where(sql`${t.resumedAt} is null`),
+    index("run_stops_project_stopped_idx").on(t.projectId, t.stoppedAt),
+    check(
+      "run_stops_reason_valid",
+      sql`${t.reason} in ('run_budget', 'run_steps', 'run_duration')`,
+    ),
+    check(
+      "run_stops_resumed_valid",
+      sql`(${t.resumedAt} is null) = (${t.resumedBy} is null)`,
+    ),
+  ],
+);
+
+export type RunStop = typeof runStops.$inferSelect;
 
 export const ALERT_CHANNELS = ["webhook", "slack", "email"] as const;
 export type AlertChannel = (typeof ALERT_CHANNELS)[number];
