@@ -179,7 +179,7 @@ export function PriceForm({ action }: { action: Action }) {
           "batchMultiplier",
           "Batch price multiplier",
           { inputMode: "decimal", placeholder: "e.g. 0.5" },
-          "The share of the standard price a Batch API request costs, every rate included (Anthropic: 0.5). Leave empty and batch usage for the model is refused.",
+          "The share of the standard price a Batch API request costs, every rate included (Anthropic: 0.5). Leave empty and batch usage for the model is stored unpriced.",
         )}
       </fieldset>
 
@@ -187,8 +187,7 @@ export function PriceForm({ action }: { action: Action }) {
         <legend className="mb-3 text-sm font-medium">Audio (optional)</legend>
         <p className="text-sm text-secondary sm:col-span-2">
           For audio and realtime models, which bill audio tokens at their own
-          rates. Leave empty and usage with audio tokens is refused for this
-          price.
+          rates. Leave empty and usage with audio tokens is stored unpriced.
         </p>
         {field("audioInputPerMTokUsd", "Audio input", RATE_PROPS)}
         {field("cachedAudioInputPerMTokUsd", "Cached audio input", RATE_PROPS)}
@@ -215,7 +214,7 @@ export function PriceForm({ action }: { action: Action }) {
           "webSearchPer1kUsd",
           "Web search, per 1,000 searches",
           { inputMode: "decimal", placeholder: "e.g. 10" },
-          "Charged on top of tokens for server-side web searches (Anthropic: $10). Leave empty and usage with searches is refused for this price.",
+          "Charged on top of tokens for server-side web searches (Anthropic: $10). Leave empty and usage with searches is stored unpriced.",
         )}
       </fieldset>
 

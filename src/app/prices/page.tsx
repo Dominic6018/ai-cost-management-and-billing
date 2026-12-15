@@ -231,7 +231,7 @@ export default async function PricesPage() {
                         className="px-4 py-3 text-right tabular-nums"
                         title={
                           row.batchMultiplier === null
-                            ? "No batch price: batch usage for this model is refused"
+                            ? "No batch price: batch usage for this model is stored unpriced"
                             : "Batch requests cost this share of every standard rate"
                         }
                       >
@@ -241,7 +241,7 @@ export default async function PricesPage() {
                         className="px-4 py-3 text-right tabular-nums"
                         title={
                           row.webSearchPer1kUsd === null
-                            ? "No web search price: usage with searches is refused"
+                            ? "No web search price: usage with searches is stored unpriced"
                             : "Charged per 1,000 web searches, on top of tokens"
                         }
                       >

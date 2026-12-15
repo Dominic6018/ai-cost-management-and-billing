@@ -33,7 +33,9 @@ export function CustomerPlanForm({
         <label htmlFor={`plan-${customer}`} className="sr-only">
           Plan for {customer}
         </label>
+        {/* Saving resets the form; the key makes it reset to the new plan. */}
         <select
+          key={current ?? ""}
           id={`plan-${customer}`}
           name="plan"
           defaultValue={current ?? ""}

@@ -81,12 +81,12 @@ const GOOGLE = "https://ai.google.dev/gemini-api/docs/pricing";
 // Anthropic's Batch API costs 50% of every standard rate (cache rates
 // included, per the same page, checked 2026-11-06): batchMultiplier 0.5.
 // Other providers' batch prices weren't verified, so they aren't seeded
-// and their batch usage is refused until a batch price is added.
+// and their batch usage is unpriced until a batch price is added.
 //
 // Anthropic charges $10 per 1,000 web searches on every Claude model, on
 // top of tokens and in fast mode too, and not discounted for batch
 // (checked 2026-11-07): webSearchPer1kUsd 10. Other providers search
-// prices weren't verified, so their searches are refused until one is added.
+// prices weren't verified, so their searches are unpriced until one is added.
 //
 // Start dates before the check date aren't recorded, so prices apply from
 // the day they were checked. Usage before then has no price.
