@@ -17,7 +17,7 @@ export function Captions() {
         position: "absolute",
         left: 0,
         right: 0,
-        bottom: 104,
+        bottom: 26,
         display: "flex",
         justifyContent: "center",
         opacity: p,
@@ -25,7 +25,7 @@ export function Captions() {
     >
       <div
         style={{
-          maxWidth: 1400,
+          maxWidth: 1600,
           padding: "12px 26px",
           borderRadius: 12,
           background: "rgba(8,10,9,0.78)",
@@ -33,7 +33,7 @@ export function Captions() {
           fontSize: 38,
           fontWeight: 500,
           lineHeight: 1.3,
-          color: C.paper,
+          color: "#f6f4ee",
           textAlign: "center",
         }}
       >

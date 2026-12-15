@@ -57,4 +57,14 @@ file. Crop coordinates in the scenes assume 1440×900 captures at 2× scale.
 ## Music and sound
 
 All audio is synthesised by `scripts/audio.mjs`; there is no third-party
-music or sample in the video. It is normalised to −15 LUFS.
+music or sample in the video. The score is an upbeat 120 bpm groove
+(kick, clap, hats, bass, plucks and chord stabs, with the music ducked
+under the kick): a minor build while the costs run away, a break and a
+riser before the reveal, which lands as the drop into a bright major
+groove under the solution. It is normalised to −15 LUFS.
+
+## Look
+
+A light palette (`src/theme.ts`): warm paper ground, near-black text, and
+accents deepened for contrast on light. The product screens are the
+app's dark-mode captures, so they read as windows on the page.

@@ -35,7 +35,7 @@ export function Profit() {
             marginTop: 14,
             fontFamily: F.sans,
             fontSize: 30,
-            color: C.paperSoft,
+            color: C.textSoft,
             opacity: prog(frame, 2520, 2560),
           }}
         >

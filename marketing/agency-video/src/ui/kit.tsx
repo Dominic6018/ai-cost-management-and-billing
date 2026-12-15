@@ -1,3 +1,4 @@
+import { createContext, useContext } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { Img, staticFile, useCurrentFrame } from "remotion";
 import { C, F, ease, lerp, prog } from "../theme";
@@ -37,7 +38,7 @@ export function Headline({
         fontWeight: 600,
         letterSpacing: "-0.035em",
         lineHeight: 1.04,
-        color: C.paper,
+        color: C.text,
         textAlign: align,
         textWrap: "balance",
         opacity: 1 - leave,
@@ -85,7 +86,7 @@ export function Headline({
 /** Small uppercase label, the landing page's eyebrow. */
 export function Label({
   children,
-  color = C.paperSoft,
+  color = C.textSoft,
   style,
 }: {
   children: ReactNode;
@@ -140,7 +141,6 @@ export function Sweep({ at, dur = 40 }: { at: number; dur?: number }) {
         overflow: "hidden",
         borderRadius: "inherit",
         pointerEvents: "none",
-        mixBlendMode: "screen",
       }}
     >
       <div
@@ -152,14 +152,14 @@ export function Sweep({ at, dur = 40 }: { at: number; dur?: number }) {
           left: `${-40 + p * 150}%`,
           transform: "rotate(18deg)",
           background:
-            "linear-gradient(90deg, transparent, rgba(255,255,255,0.16), transparent)",
+            "linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent)",
         }}
       />
     </div>
   );
 }
 
-/** A glass panel: raised ink, a hairline and a soft shadow. */
+/** A card: white, a hairline and a soft shadow. */
 export function Panel({
   children,
   style,
@@ -175,8 +175,8 @@ export function Panel({
         position: "relative",
         borderRadius: 28,
         background:
-          "linear-gradient(180deg, rgba(25,31,29,0.92), rgba(15,19,18,0.92))",
-        boxShadow: `0 0 0 1.5px ${C.inkLine}, 0 40px 90px -30px rgba(0,0,0,0.8)${glow ? `, 0 0 80px -10px ${glow}` : ""}`,
+          "linear-gradient(180deg, rgba(255,255,255,0.97), rgba(250,249,245,0.97))",
+        boxShadow: `0 0 0 1.5px ${C.line}, 0 30px 70px -30px rgba(20,35,28,0.28)${glow ? `, 0 0 80px -10px ${glow}` : ""}`,
         ...style,
       }}
     >
@@ -276,7 +276,7 @@ export function Screen({
           position: "relative",
           background: "#0b1210",
           transform: `rotateY(${rotateY}deg) rotateX(${rotateX}deg)`,
-          boxShadow: `0 0 0 1.5px rgba(255,255,255,0.1), 0 60px 140px -40px rgba(0,0,0,0.9), 0 0 120px -30px rgba(74,222,128,0.25)`,
+          boxShadow: `0 0 0 1.5px rgba(15,20,18,0.14), 0 50px 110px -40px rgba(20,35,28,0.45), 0 0 120px -30px rgba(22,163,74,0.25)`,
         }}
       >
         <Img
@@ -323,7 +323,7 @@ export function Screen({
                     padding: "10px 18px",
                     borderRadius: 999,
                     background: color,
-                    color: C.ink,
+                    color: C.onAccent,
                     fontFamily: F.sans,
                     fontSize: 26,
                     fontWeight: 600,
@@ -352,18 +352,27 @@ export interface ScreenMark {
 }
 
 /** "Product screen" / "Illustration" tag, so overlays aren't mistaken. */
+/** True in the captioned cut: the caption bar takes the bottom edge. */
+export const CaptionsOn = createContext(false);
+
 export function SourceTag({ kind }: { kind: "product" | "illustration" }) {
+  const captions = useContext(CaptionsOn);
   return (
     <div
       style={{
         position: "absolute",
-        right: 64,
-        bottom: 48,
+        right: 56,
+        ...(captions ? { top: 36 } : { bottom: 40 }),
+        zIndex: 20,
+        padding: "8px 16px",
+        borderRadius: 999,
+        background: "rgba(246,244,238,0.9)",
+        boxShadow: "0 0 0 1px rgba(15,20,18,0.08)",
         fontFamily: F.sans,
         fontSize: 18,
         letterSpacing: "0.12em",
         textTransform: "uppercase",
-        color: "rgba(241,239,232,0.5)",
+        color: "rgba(15,20,18,0.62)",
         display: "flex",
         alignItems: "center",
         gap: 10,
@@ -374,7 +383,7 @@ export function SourceTag({ kind }: { kind: "product" | "illustration" }) {
           width: 8,
           height: 8,
           borderRadius: 4,
-          background: kind === "product" ? C.green : C.paperSoft,
+          background: kind === "product" ? C.green : C.textSoft,
         }}
       />
       {kind === "product"

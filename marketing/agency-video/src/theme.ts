@@ -2,20 +2,24 @@ import { loadFont as loadInter } from "@remotion/google-fonts/Inter";
 import { loadFont as loadSerif } from "@remotion/google-fonts/InstrumentSerif";
 import { Easing, interpolate } from "remotion";
 
-/** The landing page's palette: ink and paper, one signal green, coral. */
+/**
+ * A light palette: warm paper, near-black ink for text, and the accents
+ * deepened so they hold contrast on a light ground.
+ */
 export const C = {
-  ink: "#0c0f0e",
-  inkRaised: "#131816",
-  inkLine: "rgba(241,239,232,0.12)",
-  paper: "#f1efe8",
-  paperSoft: "#a9b2ad",
-  paperDim: "rgba(241,239,232,0.45)",
-  green: "#4ade80",
-  greenDeep: "#22c55e",
-  coral: "#ff7847",
-  amber: "#fbbf24",
+  bg: "#f6f4ee",
+  surface: "#ffffff",
+  line: "rgba(15,20,18,0.12)",
+  text: "#121715",
+  textSoft: "#505b56",
+  textDim: "rgba(18,23,21,0.5)",
+  onAccent: "#ffffff",
+  green: "#16a34a",
+  greenDeep: "#15803d",
+  coral: "#e8552a",
+  amber: "#d97706",
   brand: "#1677ff",
-  cost: "#9aa39e",
+  cost: "#7b8580",
 } as const;
 
 const inter = loadInter("normal", {

@@ -47,13 +47,13 @@ function Projection({ frame }: { frame: number }) {
               x2={W}
               y1={y(v)}
               y2={y(v)}
-              stroke="rgba(241,239,232,0.07)"
+              stroke="rgba(15,20,18,0.07)"
             />
             <text
               x={-16}
               y={y(v) + 8}
               textAnchor="end"
-              fill={C.paperSoft}
+              fill={C.textSoft}
               fontFamily={F.sans}
               fontSize={22}
             >
@@ -82,7 +82,7 @@ function Projection({ frame }: { frame: number }) {
         </text>
         <path
           d={`M0 ${y(0)} L${x(tActual)} ${y(tActual * C_PER_DAY)} L${x(tActual)} ${y(0)} Z`}
-          fill="rgba(74,222,128,0.12)"
+          fill="rgba(22,163,74,0.12)"
         />
         <line
           x1={0}
@@ -133,7 +133,7 @@ function Projection({ frame }: { frame: number }) {
             x={x(d)}
             y={H + 40}
             textAnchor="middle"
-            fill={C.paperSoft}
+            fill={C.textSoft}
             fontFamily={F.sans}
             fontSize={22}
           >
@@ -148,11 +148,11 @@ function Projection({ frame }: { frame: number }) {
           top: 40 + y(LIMIT) - 130,
           padding: "14px 22px",
           borderRadius: 16,
-          background: "rgba(255,120,71,0.14)",
+          background: "rgba(232,85,42,0.14)",
           boxShadow: `0 0 0 1.5px ${C.coral}`,
           fontFamily: F.sans,
           fontSize: 26,
-          color: C.paper,
+          color: C.text,
           whiteSpace: "nowrap",
           opacity: hit,
           transform: `translateY(${(1 - hit) * 16}px)`,
@@ -200,7 +200,7 @@ function PerTask({ frame }: { frame: number }) {
                   width: 220,
                   fontFamily: F.sans,
                   fontSize: 30,
-                  color: C.paper,
+                  color: C.text,
                 }}
               >
                 {r.name}
@@ -216,10 +216,10 @@ function PerTask({ frame }: { frame: number }) {
                     minWidth: 6,
                     borderRadius: 12,
                     background: bad
-                      ? "linear-gradient(90deg, rgba(255,120,71,0.5), #ff7847)"
-                      : "linear-gradient(90deg, rgba(74,222,128,0.4), #4ade80)",
+                      ? "linear-gradient(90deg, rgba(232,85,42,0.5), #e8552a)"
+                      : "linear-gradient(90deg, rgba(22,163,74,0.4), #16a34a)",
                     boxShadow: bad
-                      ? "0 0 40px rgba(255,120,71,0.35)"
+                      ? "0 0 40px rgba(232,85,42,0.35)"
                       : undefined,
                   }}
                 />
@@ -231,7 +231,7 @@ function PerTask({ frame }: { frame: number }) {
                     fontFamily: F.sans,
                     fontSize: 38,
                     fontWeight: 700,
-                    color: bad ? C.coral : C.paper,
+                    color: bad ? C.coral : C.text,
                     opacity: p,
                     whiteSpace: "nowrap",
                   }}
@@ -252,7 +252,7 @@ function PerTask({ frame }: { frame: number }) {
           textAlign: "center",
           fontFamily: F.sans,
           fontSize: 34,
-          color: C.paper,
+          color: C.text,
           opacity: prog(frame, 4790, 4815),
         }}
       >
@@ -277,7 +277,7 @@ function PerTask({ frame }: { frame: number }) {
           textAlign: "center",
           fontFamily: F.sans,
           fontSize: 28,
-          color: C.paperSoft,
+          color: C.textSoft,
           letterSpacing: "0.02em",
           opacity: prog(frame, 4815, 4840),
         }}

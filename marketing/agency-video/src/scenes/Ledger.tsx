@@ -43,12 +43,12 @@ function Records({ frame }: { frame: number }) {
               padding: "16px 0",
               textAlign: "center",
               borderRadius: 999,
-              background: C.inkRaised,
-              boxShadow: `0 0 0 1.5px ${C.inkLine}`,
+              background: C.surface,
+              boxShadow: `0 0 0 1.5px ${C.line}`,
               fontFamily: F.sans,
               fontSize: 28,
               fontWeight: 600,
-              color: C.paper,
+              color: C.text,
             }}
           >
             {p.name}
@@ -95,17 +95,17 @@ function Records({ frame }: { frame: number }) {
                 display: "flex",
                 justifyContent: "space-between",
                 padding: "14px 0",
-                borderTop: `1px solid ${C.inkLine}`,
+                borderTop: `1px solid ${C.line}`,
                 fontFamily: F.sans,
                 fontSize: 26,
-                color: C.paper,
+                color: C.text,
                 opacity: p,
                 transform: `translateX(${(1 - p) * 30}px)`,
                 position: "relative",
               }}
             >
               <span style={{ width: 300 }}>{r[0]}</span>
-              <span style={{ width: 200, color: C.paperSoft }}>{r[1]}</span>
+              <span style={{ width: 200, color: C.textSoft }}>{r[1]}</span>
               <span style={{ fontWeight: 600 }}>{r[2]}</span>
               {i === 3 && dup > 0 && (
                 <div
@@ -116,8 +116,8 @@ function Records({ frame }: { frame: number }) {
                     border: `2px solid ${merged > 0 ? C.green : C.amber}`,
                     background:
                       merged > 0
-                        ? "rgba(74,222,128,0.1)"
-                        : "rgba(251,191,36,0.1)",
+                        ? "rgba(22,163,74,0.1)"
+                        : "rgba(217,119,6,0.1)",
                   }}
                 />
               )}
@@ -133,7 +133,7 @@ function Records({ frame }: { frame: number }) {
               top: 72 + 3 * 57 + lerp(-60, 14, dup),
               padding: "10px 18px",
               borderRadius: 12,
-              background: "rgba(251,191,36,0.16)",
+              background: "rgba(217,119,6,0.16)",
               boxShadow: `0 0 0 2px ${C.amber}`,
               fontFamily: F.sans,
               fontSize: 22,
@@ -188,12 +188,12 @@ function Reconcile({ frame }: { frame: number }) {
           {
             label: "Recorded in MeterVanta",
             value: usd(internalUsd),
-            color: C.paper,
+            color: C.text,
           },
           {
             label: "Anthropic's bill",
             value: usd(providerUsd),
-            color: C.paper,
+            color: C.text,
           },
           {
             label: "Difference to investigate",
@@ -217,13 +217,13 @@ function Reconcile({ frame }: { frame: number }) {
                 letterSpacing: "-0.04em",
                 color: n.color,
                 textShadow:
-                  i === 2 ? "0 0 40px rgba(255,120,71,0.45)" : undefined,
+                  i === 2 ? "0 0 40px rgba(232,85,42,0.45)" : undefined,
               }}
             >
               {n.value}
             </div>
             <div
-              style={{ fontFamily: F.sans, fontSize: 28, color: C.paperSoft }}
+              style={{ fontFamily: F.sans, fontSize: 28, color: C.textSoft }}
             >
               {n.label}
             </div>
@@ -239,7 +239,7 @@ function Reconcile({ frame }: { frame: number }) {
           textAlign: "center",
           fontFamily: F.sans,
           fontSize: 28,
-          color: C.paperSoft,
+          color: C.textSoft,
           opacity: gap * (1 - screen),
         }}
       >
@@ -325,7 +325,7 @@ function Billing({ frame }: { frame: number }) {
                 fontFamily: F.sans,
                 fontSize: 36,
                 fontWeight: 600,
-                color: C.paper,
+                color: C.text,
                 marginTop: 14,
               }}
             >
@@ -337,14 +337,14 @@ function Billing({ frame }: { frame: number }) {
                 justifyContent: "space-between",
                 fontFamily: F.sans,
                 fontSize: 26,
-                color: C.paperSoft,
+                color: C.textSoft,
                 marginTop: 24,
                 paddingTop: 16,
-                borderTop: `1px solid ${C.inkLine}`,
+                borderTop: `1px solid ${C.line}`,
               }}
             >
               <span>Retainer</span>
-              <span style={{ color: C.paper, fontWeight: 600 }}>
+              <span style={{ color: C.text, fontWeight: 600 }}>
                 {usd(c.revenueUsd, 2)}
               </span>
             </div>
@@ -354,14 +354,14 @@ function Billing({ frame }: { frame: number }) {
                 justifyContent: "space-between",
                 fontFamily: F.sans,
                 fontSize: 22,
-                color: C.paperSoft,
+                color: C.textSoft,
                 marginTop: 14,
               }}
             >
               <span>AI cost to serve</span>
               <span
                 style={{
-                  color: c.revenueUsd < aiCostUsd(c) ? C.coral : C.paperSoft,
+                  color: c.revenueUsd < aiCostUsd(c) ? C.coral : C.textSoft,
                 }}
               >
                 {usd(aiCostUsd(c), 2)}
@@ -379,7 +379,7 @@ function Billing({ frame }: { frame: number }) {
           textAlign: "center",
           fontFamily: F.sans,
           fontSize: 30,
-          color: C.paperSoft,
+          color: C.textSoft,
           opacity: prog(frame, 4255, 4280),
         }}
       >
@@ -395,7 +395,7 @@ function Billing({ frame }: { frame: number }) {
           fontFamily: F.sans,
           fontSize: 40,
           fontWeight: 600,
-          color: C.paper,
+          color: C.text,
           opacity: prog(frame, 4270, 4300),
         }}
       >

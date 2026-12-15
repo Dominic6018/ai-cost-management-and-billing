@@ -53,7 +53,7 @@ export function Runaway() {
             fontFamily: F.sans,
             fontSize: 44,
             fontWeight: 600,
-            color: C.paper,
+            color: C.text,
             marginTop: 10,
           }}
         >
@@ -75,8 +75,8 @@ export function Runaway() {
       >
         <defs>
           <linearGradient id="ring" x1="0" x2="1">
-            <stop offset="0" stopColor="rgba(255,120,71,0.6)" />
-            <stop offset="1" stopColor="rgba(74,222,128,0.4)" />
+            <stop offset="0" stopColor="rgba(232,85,42,0.6)" />
+            <stop offset="1" stopColor="rgba(22,163,74,0.4)" />
           </linearGradient>
         </defs>
         <circle
@@ -107,8 +107,8 @@ export function Runaway() {
           cx={tx}
           cy={ty}
           r={14}
-          fill="#ffd2bf"
-          style={{ filter: "drop-shadow(0 0 18px #ff7847)" }}
+          fill="#fff1ea"
+          style={{ filter: "drop-shadow(0 0 18px #e8552a)" }}
         />
       </svg>
       {NODES.map((n) => {
@@ -128,13 +128,13 @@ export function Runaway() {
               padding: "16px 26px",
               borderRadius: 18,
               background: n.bad
-                ? `rgba(255,120,71,${0.16 + flash * 0.3})`
-                : C.inkRaised,
-              boxShadow: `0 0 0 1.5px ${n.bad ? C.coral : C.inkLine}`,
+                ? `rgba(232,85,42,${0.16 + flash * 0.3})`
+                : C.surface,
+              boxShadow: `0 0 0 1.5px ${n.bad ? C.coral : C.line}`,
               fontFamily: F.sans,
               fontSize: 28,
               fontWeight: 600,
-              color: n.bad ? C.coral : C.paper,
+              color: n.bad ? C.coral : C.text,
               whiteSpace: "nowrap",
             }}
           >
@@ -161,7 +161,7 @@ export function Runaway() {
           {
             label: "AI requests this month",
             value: requests.toLocaleString("en-US"),
-            color: C.paper,
+            color: C.text,
           },
           {
             label: "AI spend this month",
@@ -171,12 +171,12 @@ export function Runaway() {
           {
             label: "Successful outcomes from these retries",
             value: "0",
-            color: C.paper,
+            color: C.text,
           },
         ].map((m) => (
           <Panel key={m.label} style={{ padding: "24px 32px" }}>
             <div
-              style={{ fontFamily: F.sans, fontSize: 24, color: C.paperSoft }}
+              style={{ fontFamily: F.sans, fontSize: 24, color: C.textSoft }}
             >
               {m.label}
             </div>
@@ -217,14 +217,14 @@ export function Runaway() {
                 gap: 18,
                 alignItems: "center",
               }}
-              glow="rgba(251,191,36,0.3)"
+              glow="rgba(217,119,6,0.3)"
             >
               <div
                 style={{
                   width: 46,
                   height: 46,
                   borderRadius: 23,
-                  background: "rgba(251,191,36,0.18)",
+                  background: "rgba(217,119,6,0.18)",
                   color: C.amber,
                   display: "grid",
                   placeItems: "center",
@@ -236,10 +236,10 @@ export function Runaway() {
                 !
               </div>
               <div style={{ fontFamily: F.sans }}>
-                <div style={{ fontSize: 26, fontWeight: 600, color: C.paper }}>
+                <div style={{ fontSize: 26, fontWeight: 600, color: C.text }}>
                   Spending alert
                 </div>
-                <div style={{ fontSize: 22, color: C.paperSoft }}>
+                <div style={{ fontSize: 22, color: C.textSoft }}>
                   Customer C passed 80% of its budget
                 </div>
               </div>
@@ -258,7 +258,7 @@ export function Runaway() {
           textAlign: "center",
           fontFamily: F.sans,
           fontSize: 30,
-          color: C.paperSoft,
+          color: C.textSoft,
           opacity: vis(frame, 1250, 1440, 20, 20),
         }}
       >
@@ -269,7 +269,7 @@ export function Runaway() {
             marginTop: 10,
             letterSpacing: "0.08em",
             textTransform: "uppercase",
-            color: "rgba(241,239,232,0.45)",
+            color: "rgba(15,20,18,0.45)",
           }}
         >
           Anthropic Engineering · How we built our multi-agent research system ·
@@ -311,7 +311,7 @@ export function Runaway() {
               y1={y}
               x2={x2}
               y2={y2}
-              stroke={i % 3 ? C.green : "#ffffff"}
+              stroke={i % 3 ? C.green : C.text}
               strokeWidth={3}
               strokeLinecap="round"
               opacity={0.8}

@@ -42,9 +42,9 @@ function Flow({ frame }: { frame: number }) {
                 fontFamily: F.sans,
                 fontSize: 28,
                 fontWeight: 600,
-                color: lerp(0, 1, on) > 0.5 ? C.ink : C.paperSoft,
-                background: on > 0.5 ? C.green : "rgba(241,239,232,0.06)",
-                boxShadow: `0 0 0 1.5px ${C.inkLine}, 0 0 ${40 * on}px rgba(74,222,128,0.35)`,
+                color: lerp(0, 1, on) > 0.5 ? C.onAccent : C.textSoft,
+                background: on > 0.5 ? C.green : "rgba(15,20,18,0.06)",
+                boxShadow: `0 0 0 1.5px ${C.line}, 0 0 ${40 * on}px rgba(22,163,74,0.35)`,
                 transform: `scale(${0.92 + 0.08 * on})`,
               }}
             >
@@ -55,7 +55,7 @@ function Flow({ frame }: { frame: number }) {
                 style={{
                   width: 50,
                   height: 2,
-                  background: on > 0.5 ? C.green : C.inkLine,
+                  background: on > 0.5 ? C.green : C.line,
                 }}
               />
             )}
@@ -87,15 +87,15 @@ function Burst({ frame }: { frame: number }) {
                   width: 560,
                   height: 62,
                   borderRadius: 16,
-                  border: `2px ${filled ? "solid" : "dashed"} ${filled ? C.green : C.inkLine}`,
-                  background: filled ? "rgba(74,222,128,0.14)" : "transparent",
+                  border: `2px ${filled ? "solid" : "dashed"} ${filled ? C.green : C.line}`,
+                  background: filled ? "rgba(22,163,74,0.14)" : "transparent",
                   display: "flex",
                   alignItems: "center",
                   padding: "0 22px",
                   justifyContent: "space-between",
                   fontFamily: F.sans,
                   fontSize: 26,
-                  color: filled ? C.green : C.paperSoft,
+                  color: filled ? C.green : C.textSoft,
                 }}
               >
                 <span>
@@ -132,9 +132,9 @@ function Burst({ frame }: { frame: number }) {
               fontSize: 22,
               fontWeight: 600,
               background:
-                !allowed && bounce > 0 ? "rgba(255,120,71,0.18)" : C.inkRaised,
-              color: !allowed && bounce > 0 ? C.coral : C.paper,
-              boxShadow: `0 0 0 1.5px ${!allowed && bounce > 0 ? C.coral : C.inkLine}`,
+                !allowed && bounce > 0 ? "rgba(232,85,42,0.18)" : C.surface,
+              color: !allowed && bounce > 0 ? C.coral : C.text,
+              boxShadow: `0 0 0 1.5px ${!allowed && bounce > 0 ? C.coral : C.line}`,
               whiteSpace: "nowrap",
               transform: `rotate(${!allowed ? bounce * (rand(i) - 0.5) * 8 : 0}deg)`,
             }}
@@ -155,7 +155,7 @@ function Burst({ frame }: { frame: number }) {
           fontFamily: F.sans,
           fontSize: 34,
           fontWeight: 600,
-          color: C.paper,
+          color: C.text,
           opacity: prog(frame, 3010, 3040),
         }}
       >
@@ -196,12 +196,12 @@ function Breaker({ frame }: { frame: number }) {
                   fontFamily: F.sans,
                   fontSize: 22,
                   fontWeight: 600,
-                  color: last && open > 0 ? C.coral : C.paperSoft,
+                  color: last && open > 0 ? C.coral : C.textSoft,
                   background:
                     last && open > 0
-                      ? "rgba(255,120,71,0.18)"
-                      : "rgba(241,239,232,0.06)",
-                  boxShadow: `0 0 0 1.5px ${last && open > 0 ? C.coral : C.inkLine}`,
+                      ? "rgba(232,85,42,0.18)"
+                      : "rgba(15,20,18,0.06)",
+                  boxShadow: `0 0 0 1.5px ${last && open > 0 ? C.coral : C.line}`,
                 }}
               >
                 {last && open > 0 ? "✕ #13" : `#${i + 1}`}
@@ -219,11 +219,11 @@ function Breaker({ frame }: { frame: number }) {
             gap: 26,
             opacity: prog(frame, 3300, 3330),
           }}
-          glow={open > 0 ? "rgba(255,120,71,0.35)" : undefined}
+          glow={open > 0 ? "rgba(232,85,42,0.35)" : undefined}
         >
           <svg width={90} height={50} viewBox="0 0 90 50">
-            <circle cx={12} cy={34} r={7} fill={C.paper} />
-            <circle cx={78} cy={34} r={7} fill={C.paper} />
+            <circle cx={12} cy={34} r={7} fill={C.text} />
+            <circle cx={78} cy={34} r={7} fill={C.text} />
             <line
               x1={12}
               y1={34}
@@ -244,7 +244,7 @@ function Breaker({ frame }: { frame: number }) {
             >
               {open > 0 ? "Circuit open" : "Circuit closed"}
             </div>
-            <div style={{ fontSize: 22, color: C.paperSoft }}>
+            <div style={{ fontSize: 22, color: C.textSoft }}>
               {open > 0
                 ? "New requests from this run are refused"
                 : "Watching how fast this run spends"}
@@ -272,7 +272,7 @@ function Breaker({ frame }: { frame: number }) {
                 justifyContent: "space-between",
                 fontFamily: F.sans,
                 fontSize: 28,
-                color: C.paper,
+                color: C.text,
                 marginBottom: 14,
               }}
             >
@@ -284,7 +284,7 @@ function Breaker({ frame }: { frame: number }) {
                 position: "relative",
                 height: 16,
                 borderRadius: 8,
-                background: "rgba(241,239,232,0.06)",
+                background: "rgba(15,20,18,0.06)",
                 overflow: "hidden",
               }}
             >
@@ -301,7 +301,7 @@ function Breaker({ frame }: { frame: number }) {
                       height: 12,
                       borderRadius: 6,
                       background: C.green,
-                      boxShadow: "0 0 12px #4ade80",
+                      boxShadow: "0 0 12px #16a34a",
                     }}
                   />
                 );

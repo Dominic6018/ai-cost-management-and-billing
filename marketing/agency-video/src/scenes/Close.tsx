@@ -46,7 +46,7 @@ export function Close() {
             return (
               <Panel
                 key={c.id}
-                glow={loss ? "rgba(255,120,71,0.3)" : "rgba(74,222,128,0.18)"}
+                glow={loss ? "rgba(232,85,42,0.3)" : "rgba(22,163,74,0.18)"}
                 style={{
                   width: 400,
                   padding: "30px 34px",
@@ -59,7 +59,7 @@ export function Close() {
                     fontFamily: F.sans,
                     fontSize: 32,
                     fontWeight: 600,
-                    color: C.paper,
+                    color: C.text,
                   }}
                 >
                   {c.name}
@@ -81,7 +81,7 @@ export function Close() {
                   style={{
                     fontFamily: F.sans,
                     fontSize: 20,
-                    color: C.paperSoft,
+                    color: C.textSoft,
                     marginBottom: 20,
                   }}
                 >
@@ -104,8 +104,8 @@ export function Close() {
                           fontSize: 20,
                           fontWeight: 600,
                           color: C.green,
-                          background: "rgba(74,222,128,0.12)",
-                          boxShadow: "0 0 0 1.5px rgba(74,222,128,0.4)",
+                          background: "rgba(22,163,74,0.12)",
+                          boxShadow: "0 0 0 1.5px rgba(22,163,74,0.4)",
                           opacity: q,
                           transform: `scale(${0.9 + 0.1 * q})`,
                         }}
@@ -142,7 +142,7 @@ export function Close() {
                 fontSize: 64,
                 fontWeight: 700,
                 letterSpacing: "-0.03em",
-                color: C.paper,
+                color: C.text,
               }}
             >
               MeterVanta
@@ -166,7 +166,7 @@ export function Close() {
               textAlign: "center",
               fontFamily: F.sans,
               fontSize: 34,
-              color: C.paper,
+              color: C.text,
               opacity: prog(frame, 5265, 5290),
             }}
           >
@@ -183,7 +183,7 @@ export function Close() {
               fontSize: 22,
               letterSpacing: "0.14em",
               textTransform: "uppercase",
-              color: C.paperSoft,
+              color: C.textSoft,
               opacity: prog(frame, 5275, 5300),
             }}
           >
@@ -207,17 +207,17 @@ export function Close() {
                 padding: "20px 44px",
                 borderRadius: 999,
                 background: C.green,
-                color: C.ink,
+                color: C.onAccent,
                 fontFamily: F.sans,
                 fontSize: 32,
                 fontWeight: 700,
-                boxShadow: "0 0 60px rgba(74,222,128,0.35)",
+                boxShadow: "0 0 60px rgba(22,163,74,0.35)",
               }}
             >
               Explore MeterVanta →
             </div>
             <div
-              style={{ fontFamily: F.sans, fontSize: 26, color: C.paperSoft }}
+              style={{ fontFamily: F.sans, fontSize: 26, color: C.textSoft }}
             >
               ai-cost-management-and-billing.vercel.app
             </div>
