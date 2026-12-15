@@ -67,8 +67,9 @@ export function CircuitBreakers({
         Scopes whose spending ran away. An open breaker in enforce mode refuses
         that scope&apos;s reservations until its cooldown ends, then lets one
         probe through; in monitor mode it only records. Reset one that tripped
-        by mistake, or once the cause is fixed. Each project&apos;s limits are
-        on its edit page.
+        by mistake, or once the cause is fixed: its window starts again from
+        zero, while budgets still count everything. Each project&apos;s limits
+        are on its edit page.
       </p>
       <div className="card overflow-x-auto">
         <table className="w-full text-left text-sm">

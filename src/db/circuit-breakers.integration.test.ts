@@ -341,6 +341,59 @@ describe("circuit breaker", () => {
     });
   });
 
+  it("starts a fresh window when reset, for requests, holds and spend", async () => {
+    const t0 = new Date(Date.now() - 10 * 60_000);
+    const at = (s: number) => new Date(t0.getTime() + s * 1000);
+    const run = { runId: "again" };
+    const refused = ["circuit_open"];
+
+    // Two reservations, or $0.20 held, is the most in a window.
+    for (const limit of [
+      { breakerMaxWindowRequests: 2 },
+      { breakerMaxWindowSpendUsd: "0.20" },
+    ]) {
+      const id = await project(limit);
+      await reserveBudget(db, id, step("a1", run), at(0));
+      await reserveBudget(db, id, step("a2", run), at(1));
+      const tripped = await reserveBudget(db, id, step("a3", run), at(2));
+      expect(tripped.ok && tripped.decision.reasons).toEqual(refused);
+
+      const [row] = await breakerOf(id);
+      expect((await resetBreaker(db, admin, own, row.id, at(3))).ok).toBe(true);
+
+      // A whole new allowance, and no more than that.
+      for (const [key, s] of [
+        ["a4", 4],
+        ["a5", 5],
+      ] as const) {
+        const r = await reserveBudget(db, id, step(key, run), at(s));
+        expect(r.ok && r.decision.allowed).toBe(true);
+      }
+      const again = await reserveBudget(db, id, step("a6", run), at(6));
+      expect(again.ok && again.decision.reasons).toEqual(refused);
+      const [after] = await breakerOf(id);
+      expect(after).toMatchObject({
+        state: "open",
+        trips: 2,
+        evidence: { windowRequests: 2, resetAt: at(3).toISOString() },
+      });
+    }
+
+    // Recorded usage from before the reset doesn't count either.
+    const id = await project({ breakerMaxWindowSpendUsd: "0.15" });
+    await reserveBudget(db, id, step("u1", run), at(0));
+    await recordUsage(db, {
+      ...usage(id, "again", "u1"),
+      occurredAt: at(1),
+    });
+    const tripped = await reserveBudget(db, id, step("u2", run), at(2));
+    expect(tripped.ok && tripped.decision.reasons).toEqual(refused);
+    const [row] = await breakerOf(id);
+    await resetBreaker(db, admin, own, row.id, at(3));
+    const next = await reserveBudget(db, id, step("u3", run), at(4));
+    expect(next.ok && next.decision.allowed).toBe(true);
+  });
+
   it("saves its settings, audited, in the admin's organization only", async () => {
     const id = await project({ breakerMode: "off" });
     const values = {
