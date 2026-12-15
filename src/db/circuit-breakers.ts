@@ -75,7 +75,8 @@ const holdsInScope = (scope: BreakerScope, key: string): SQL | undefined =>
 /**
  * The scope's spend in the window (recorded usage since its start, plus
  * every hold that still counts, however old), its reservations in the
- * window, and the probes made since it went half-open.
+ * window, and the probes made since it went half-open. Nothing from
+ * before `resetAt` counts: a reset starts the window afresh.
  */
 export async function windowActivity(
   db: Database,
@@ -84,8 +85,10 @@ export async function windowActivity(
   windowSeconds: number,
   halfOpenAt: Date | null,
   now: Date,
+  resetAt: Date | null = null,
 ): Promise<WindowActivity> {
-  const since = new Date(now.getTime() - windowSeconds * 1000);
+  const windowStart = new Date(now.getTime() - windowSeconds * 1000);
+  const since = resetAt && resetAt > windowStart ? resetAt : windowStart;
   const [used] = await db
     .select({
       usd: sql<string>`coalesce(sum(${usageEvents.costUsd}), 0)::numeric(14, 6)::text`,
@@ -112,6 +115,7 @@ export async function windowActivity(
         eq(budgetReservations.projectId, projectId),
         // Holds that still count, and anything made in the window.
         sql`(${holdCounts(now)} or ${budgetReservations.createdAt} >= ${since.toISOString()}::timestamptz)`,
+        resetAt ? gte(budgetReservations.createdAt, resetAt) : undefined,
         holdsInScope(scope.scope, scope.key),
       ),
     );
@@ -121,6 +125,15 @@ export async function windowActivity(
     probesMade: halfOpenAt ? holds.probesMade : 0,
     probesInFlight: halfOpenAt ? holds.probesInFlight : 0,
   };
+}
+
+/**
+ * When an admin last reset the breaker. Kept in its evidence, and carried
+ * through later trips, so activity from before it never counts again.
+ */
+function lastReset(row: CircuitBreaker | undefined): Date | null {
+  const value = row?.evidence.resetAt;
+  return typeof value === "string" ? new Date(value) : null;
 }
 
 export interface BreakerOutcome extends BreakerDecision {
@@ -153,6 +166,7 @@ export async function evaluateBreaker(
         eq(circuitBreakers.scopeKey, target.key),
       ),
     );
+  const resetAt = lastReset(row);
   const activity = await windowActivity(
     tx,
     project.id,
@@ -160,6 +174,7 @@ export async function evaluateBreaker(
     policy.windowSeconds,
     row?.state === "half_open" ? row.halfOpenAt : null,
     now,
+    resetAt,
   );
   const decision = decideBreaker(
     policy,
@@ -187,6 +202,7 @@ export async function evaluateBreaker(
       policy.maxStepMicros === null
         ? null
         : microsToDecimal(policy.maxStepMicros),
+    ...(resetAt && { resetAt: resetAt.toISOString() }),
   };
   const state = {
     state: decision.state,
@@ -274,8 +290,10 @@ export type ResetBreakerResult =
 
 /**
  * Closes an open or half-open breaker by hand, for a false positive or
- * once the cause is fixed. Takes the project's lock, like reservations,
- * so it can't interleave with one. Only in the actor's organization.
+ * once the cause is fixed, and starts its window afresh, so the activity
+ * that tripped it can't trip it again. Budgets still count all of it.
+ * Takes the project's lock, like reservations, so it can't interleave
+ * with one. Only in the actor's organization.
  */
 export function resetBreaker<
   TQueryResult extends PgQueryResultHKT,
@@ -312,6 +330,7 @@ export function resetBreaker<
         halfOpenAt: null,
         closedAt: now,
         updatedAt: now,
+        evidence: sql`${circuitBreakers.evidence} || jsonb_build_object('resetAt', ${now.toISOString()}::text)`,
       })
       .where(
         and(
