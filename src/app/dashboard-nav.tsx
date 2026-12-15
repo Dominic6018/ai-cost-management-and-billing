@@ -59,11 +59,11 @@ export function BrandMark() {
   return (
     <span className="flex items-center gap-3">
       <Image
-        src="/brand/metervanta-mark.png"
+        src="/brand/metervanta-logo.png"
         alt=""
-        width={36}
-        height={36}
-        className="size-9 shrink-0"
+        width={40}
+        height={40}
+        className="size-10 shrink-0"
       />
       <span className="text-[15px] font-semibold tracking-tight">
         {PRODUCT_NAME}
