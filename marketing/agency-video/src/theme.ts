@@ -18,7 +18,6 @@ export const C = {
   greenDeep: "#15803d",
   coral: "#e8552a",
   amber: "#d97706",
-  brand: "#1677ff",
   cost: "#7b8580",
 } as const;
 

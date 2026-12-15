@@ -54,6 +54,11 @@ Run the app against that database, create a local admin
 (`npm run user -- create …`) and run `seed/capture.mjs` with its password
 file. Crop coordinates in the scenes assume 1440×900 captures at 2× scale.
 
+Pages with a rolling 30-day window change from one day to the next, and the
+scenes quote their figures. The current captures were taken on 15 Dec 2026
+with the local app's clock held at 14 Dec 2026, 18:42 UTC, the time of the
+first capture, so the figures match.
+
 ## Music and sound
 
 All audio is synthesised by `scripts/audio.mjs`; there is no third-party

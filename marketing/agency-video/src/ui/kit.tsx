@@ -185,7 +185,7 @@ export function Panel({
   );
 }
 
-/** MeterVanta's mark: the blue tile with its gauge. */
+/** MeterVanta's mark, lighting up as `draw` goes from 0 to 1. */
 export function Mark({
   size = 96,
   draw = 1,
@@ -194,28 +194,18 @@ export function Mark({
   draw?: number;
 }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28">
-      <rect width="28" height="28" rx="7" fill={C.brand} />
-      <path
-        d="M7.5 18.5a6.5 6.5 0 0 1 13 0"
-        fill="none"
-        stroke="white"
-        strokeWidth="2"
-        strokeLinecap="round"
-        pathLength={1}
-        strokeDasharray="1"
-        strokeDashoffset={1 - draw}
-      />
-      <path
-        d="M14 18.5l3.5-4"
-        fill="none"
-        stroke="white"
-        strokeWidth="2"
-        strokeLinecap="round"
-        opacity={draw}
-        transform={`rotate(${(1 - draw) * -80} 14 18.5)`}
-      />
-    </svg>
+    <Img
+      src={staticFile("mark.png")}
+      style={{
+        display: "block",
+        width: size,
+        height: size,
+        filter:
+          draw < 1
+            ? `brightness(${lerp(0.25, 1, draw)}) saturate(${lerp(0.3, 1, draw)})`
+            : undefined,
+      }}
+    />
   );
 }
 

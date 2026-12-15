@@ -1,6 +1,6 @@
 import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { C, F, easeInOut, prog, vis } from "../theme";
-import { Mark, Sweep } from "../ui/kit";
+import { Mark } from "../ui/kit";
 
 /*
  * Scene 4: everything that ran away pours into one point, and MeterVanta
@@ -39,7 +39,7 @@ export function Reveal() {
           height: 1000,
           borderRadius: "50%",
           background:
-            "radial-gradient(closest-side, rgba(22,119,255,0.35), rgba(22,163,74,0.12) 50%, transparent)",
+            "radial-gradient(closest-side, rgba(22,163,74,0.32), rgba(20,184,166,0.12) 50%, transparent)",
           opacity: vis(frame, 1690, B, 40, 40),
         }}
       />
@@ -71,15 +71,12 @@ export function Reveal() {
         <div
           style={{
             transform: `perspective(900px) rotateY(${(1 - spin) * 540}deg) scale(${0.4 + 0.6 * spin})`,
-            filter: spin < 1 ? `blur(${(1 - spin) * 14}px)` : undefined,
+            filter: `blur(${(1 - spin) * 14}px) drop-shadow(0 0 ${36 * spin}px rgba(22,163,74,0.45))`,
             opacity: prog(frame, 1700, 1730),
-            borderRadius: 34,
-            boxShadow: `0 0 ${80 * spin}px rgba(22,119,255,0.6)`,
             position: "relative",
           }}
         >
           <Mark size={150} draw={draw} />
-          <Sweep at={1830} dur={36} />
         </div>
         <div style={{ overflow: "hidden", width: word * 680 }}>
           <div
