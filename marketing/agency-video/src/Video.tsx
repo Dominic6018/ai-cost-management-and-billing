@@ -16,6 +16,7 @@ import { Protect } from "./scenes/Protect";
 import { Reveal } from "./scenes/Reveal";
 import { Runaway } from "./scenes/Runaway";
 import { C } from "./theme";
+import { CaptionsOn } from "./ui/kit";
 
 /**
  * The whole film on one timeline. One world runs under every scene, the
@@ -31,18 +32,20 @@ export function AgencyVideo({ captions = false }: { captions?: boolean }) {
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
   );
   return (
-    <AbsoluteFill style={{ background: C.ink }}>
-      <Atmosphere fieldOpacity={fieldOpacity} />
-      <Agency />
-      <Runaway />
-      <Reveal />
-      <Profit />
-      <Protect />
-      <Ledger />
-      <Growth />
-      <Close />
-      {captions && <Captions />}
-      <Audio src={staticFile("audio/score.wav")} />
-    </AbsoluteFill>
+    <CaptionsOn.Provider value={captions}>
+      <AbsoluteFill style={{ background: C.bg }}>
+        <Atmosphere fieldOpacity={fieldOpacity} />
+        <Agency />
+        <Runaway />
+        <Reveal />
+        <Profit />
+        <Protect />
+        <Ledger />
+        <Growth />
+        <Close />
+        {captions && <Captions />}
+        <Audio src={staticFile("audio/score.wav")} />
+      </AbsoluteFill>
+    </CaptionsOn.Provider>
   );
 }

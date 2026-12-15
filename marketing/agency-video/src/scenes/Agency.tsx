@@ -58,7 +58,7 @@ function Card({ index, frame }: { index: number; frame: number }) {
     >
       <Panel
         style={{ width: "100%", height: "100%", padding: 30 }}
-        glow={isC && frame > 700 ? "rgba(255,120,71,0.35)" : undefined}
+        glow={isC && frame > 700 ? "rgba(232,85,42,0.35)" : undefined}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
           <div
@@ -66,9 +66,7 @@ function Card({ index, frame }: { index: number; frame: number }) {
               width: 56,
               height: 56,
               borderRadius: 28,
-              background: isC
-                ? "rgba(255,120,71,0.16)"
-                : "rgba(74,222,128,0.14)",
+              background: isC ? "rgba(232,85,42,0.16)" : "rgba(22,163,74,0.14)",
               color: isC && frame > 700 ? C.coral : C.green,
               display: "grid",
               placeItems: "center",
@@ -85,13 +83,13 @@ function Card({ index, frame }: { index: number; frame: number }) {
                 fontFamily: F.sans,
                 fontWeight: 600,
                 fontSize: 32,
-                color: C.paper,
+                color: C.text,
               }}
             >
               {c.name}
             </div>
             <div
-              style={{ fontFamily: F.sans, fontSize: 22, color: C.paperSoft }}
+              style={{ fontFamily: F.sans, fontSize: 22, color: C.textSoft }}
             >
               {usd(c.revenueUsd)} / month
             </div>
@@ -128,7 +126,7 @@ function Card({ index, frame }: { index: number; frame: number }) {
                     borderRadius: 4,
                     background: isC
                       ? `linear-gradient(to top, ${C.greenDeep}, ${C.green})`
-                      : "rgba(74,222,128,0.55)",
+                      : "rgba(22,163,74,0.55)",
                     opacity: 1 - prog(frame, 470, 520),
                   }}
                 />
@@ -143,7 +141,7 @@ function Card({ index, frame }: { index: number; frame: number }) {
                   left: 0,
                   right: 0,
                   bottom: limitY,
-                  borderTop: `2px dashed ${C.paperDim}`,
+                  borderTop: `2px dashed ${C.textDim}`,
                   opacity: prog(frame, 520, 540),
                 }}
               >
@@ -154,7 +152,7 @@ function Card({ index, frame }: { index: number; frame: number }) {
                     top: 6,
                     fontFamily: F.sans,
                     fontSize: 18,
-                    color: C.paperSoft,
+                    color: C.textSoft,
                   }}
                 >
                   pays {usd(c.revenueUsd)}
@@ -173,7 +171,7 @@ function Card({ index, frame }: { index: number; frame: number }) {
                     : C.cost,
                   boxShadow:
                     over && costP > 0.9
-                      ? `0 0 40px rgba(255,120,71,0.5)`
+                      ? `0 0 40px rgba(232,85,42,0.5)`
                       : undefined,
                 }}
               />
@@ -185,7 +183,7 @@ function Card({ index, frame }: { index: number; frame: number }) {
                   fontFamily: F.sans,
                   fontSize: 24,
                   fontWeight: 600,
-                  color: over ? C.coral : C.paper,
+                  color: over ? C.coral : C.text,
                   opacity: costP,
                   whiteSpace: "nowrap",
                 }}
@@ -203,8 +201,8 @@ function Card({ index, frame }: { index: number; frame: number }) {
               right: 22,
               padding: "6px 14px",
               borderRadius: 999,
-              background: "#173a25",
-              boxShadow: "0 0 0 1.5px rgba(74,222,128,0.5)",
+              background: "#dcfce7",
+              boxShadow: "0 0 0 1.5px rgba(22,163,74,0.5)",
               color: C.green,
               fontFamily: F.sans,
               fontSize: 18,
@@ -256,7 +254,7 @@ export function Agency() {
             <g key={x}>
               <path
                 d={d}
-                stroke="rgba(74,222,128,0.35)"
+                stroke="rgba(22,163,74,0.35)"
                 strokeWidth={2}
                 fill="none"
                 pathLength={1}
@@ -270,7 +268,7 @@ export function Agency() {
                   r={i === 2 ? 7 : 5}
                   fill={C.green}
                   opacity={0.9}
-                  style={{ filter: "drop-shadow(0 0 8px #4ade80)" }}
+                  style={{ filter: "drop-shadow(0 0 8px #16a34a)" }}
                 />
               )}
             </g>
@@ -286,12 +284,12 @@ export function Agency() {
           opacity: agencyP,
           padding: "18px 34px",
           borderRadius: 999,
-          background: C.inkRaised,
-          boxShadow: `0 0 0 1.5px ${C.inkLine}, 0 0 60px -10px rgba(74,222,128,0.4)`,
+          background: C.surface,
+          boxShadow: `0 0 0 1.5px ${C.line}, 0 0 60px -10px rgba(22,163,74,0.4)`,
           fontFamily: F.sans,
           fontSize: 30,
           fontWeight: 600,
-          color: C.paper,
+          color: C.text,
           display: "flex",
           gap: 22,
           alignItems: "center",
@@ -361,7 +359,7 @@ export function Agency() {
               fontSize: negative ? 104 : 54,
               color: negative ? C.coral : C.green,
               textShadow: negative
-                ? `0 0 ${30 + 20 * Math.sin(frame / 8)}px rgba(255,120,71,0.55)`
+                ? `0 0 ${30 + 20 * Math.sin(frame / 8)}px rgba(232,85,42,0.55)`
                 : undefined,
               whiteSpace: "nowrap",
             }}
@@ -374,7 +372,7 @@ export function Agency() {
                   fontSize: 24,
                   fontWeight: 500,
                   letterSpacing: 0,
-                  color: C.paperSoft,
+                  color: C.textSoft,
                   marginTop: 4,
                 }}
               >
@@ -409,11 +407,11 @@ export function Agency() {
                 padding: "20px 26px",
                 marginBottom: 14,
                 borderRadius: 18,
-                background: "rgba(241,239,232,0.06)",
-                boxShadow: `0 0 0 1.5px ${C.inkLine}`,
+                background: "rgba(15,20,18,0.06)",
+                boxShadow: `0 0 0 1.5px ${C.line}`,
                 fontFamily: F.sans,
                 fontSize: 30,
-                color: C.paper,
+                color: C.text,
                 opacity: p,
                 transform: `translateY(${(1 - p) * 30}px) rotate(${(1 - p) * -4}deg)`,
               }}
@@ -431,8 +429,8 @@ export function Agency() {
             fontFamily: F.sans,
             fontSize: 30,
             fontWeight: 700,
-            color: C.paper,
-            borderTop: `2px solid ${C.paperDim}`,
+            color: C.text,
+            borderTop: `2px solid ${C.textDim}`,
             opacity: prog(frame, 900, 930),
           }}
         >

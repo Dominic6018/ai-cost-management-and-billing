@@ -39,7 +39,7 @@ export function Reveal() {
           height: 1000,
           borderRadius: "50%",
           background:
-            "radial-gradient(closest-side, rgba(22,119,255,0.35), rgba(74,222,128,0.12) 50%, transparent)",
+            "radial-gradient(closest-side, rgba(22,119,255,0.35), rgba(22,163,74,0.12) 50%, transparent)",
           opacity: vis(frame, 1690, B, 40, 40),
         }}
       />
@@ -53,7 +53,7 @@ export function Reveal() {
             height: 40 + ring * 900,
             transform: "translate(-50%, -50%)",
             borderRadius: "50%",
-            border: `${3 * (1 - ring) + 1}px solid rgba(255,255,255,${0.6 * (1 - ring)})`,
+            border: `${3 * (1 - ring) + 1}px solid rgba(22,163,74,${0.6 * (1 - ring)})`,
           }}
         />
       )}
@@ -88,7 +88,7 @@ export function Reveal() {
               fontSize: 128,
               fontWeight: 600,
               letterSpacing: "-0.045em",
-              color: C.paper,
+              color: C.text,
               whiteSpace: "nowrap",
               transform: `translateX(${(1 - word) * -120}px)`,
             }}
@@ -106,7 +106,7 @@ export function Reveal() {
           textAlign: "center",
           fontFamily: F.sans,
           fontSize: 40,
-          color: C.paperSoft,
+          color: C.textSoft,
           letterSpacing: "-0.01em",
           opacity: line,
           transform: `translateY(${(1 - line) * 20}px)`,

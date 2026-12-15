@@ -3,7 +3,7 @@ import { AbsoluteFill, useCurrentFrame } from "remotion";
 import { C, prog } from "../theme";
 
 /**
- * The world every scene sits in, continuous for the whole film: ink, two
+ * The world every scene sits in, continuous for the whole film: paper, two
  * slow fields of light, the landing page's field of points (one per
  * request, raised by cost), grain and a vignette. The field's mood follows
  * the story: calm, then agitated and coral while spend runs away, then held
@@ -42,7 +42,7 @@ function PointField({ opacity }: { opacity: number }) {
     const W = canvas.width;
     const H = canvas.height;
     ctx.clearRect(0, 0, W, H);
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = "source-over";
     const t = frame / 30;
     const { agitation, hold, brightness } = mood(frame);
     const yaw = Math.sin(t * 0.05) * 0.08;
@@ -84,18 +84,19 @@ function PointField({ opacity }: { opacity: number }) {
           (1 - Math.max(0, (z - 0.55) / 0.45) * 0.85) *
           (1 - Math.max(0, (Math.abs(x) - 0.72) / 0.28));
         const lowMix = Math.min(1, h / CAP);
-        let rr = 0.2 + (0.62 - 0.2) * lowMix;
-        let gg = 0.38 + (0.93 - 0.38) * lowMix;
-        let bb = 0.3 + (0.76 - 0.3) * lowMix;
+        // Ink on paper: grey-green low points deepen to green as they rise.
+        let rr = 0.55 + (0.1 - 0.55) * lowMix;
+        let gg = 0.62 + (0.6 - 0.62) * lowMix;
+        let bb = 0.58 + (0.32 - 0.58) * lowMix;
         const coral = over * (1 - hold);
         const held = over * hold;
-        rr = rr * (1 - coral) + 1.0 * coral;
-        gg = gg * (1 - coral) + 0.47 * coral;
-        bb = bb * (1 - coral) + 0.28 * coral;
-        rr = rr * (1 - held) + 0.29 * held;
-        gg = gg * (1 - held) + 1.0 * held;
-        bb = bb * (1 - held) + 0.56 * held;
-        const a = fade * brightness * (0.5 + 0.5 * Math.max(over, 0.6));
+        rr = rr * (1 - coral) + 0.91 * coral;
+        gg = gg * (1 - coral) + 0.33 * coral;
+        bb = bb * (1 - coral) + 0.16 * coral;
+        rr = rr * (1 - held) + 0.09 * held;
+        gg = gg * (1 - held) + 0.64 * held;
+        bb = bb * (1 - held) + 0.29 * held;
+        const a = fade * brightness * 0.75 * (0.5 + 0.5 * Math.max(over, 0.6));
         ctx.fillStyle = `rgba(${(rr * 255) | 0},${(gg * 255) | 0},${(bb * 255) | 0},${a.toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(sx, syy, size / 2, 0, Math.PI * 2);
@@ -124,11 +125,11 @@ export function Atmosphere({
   const { agitation } = mood(frame);
   const warm = Math.max(0, agitation - 0.6) * 1.6;
   return (
-    <AbsoluteFill style={{ background: C.ink, overflow: "hidden" }}>
+    <AbsoluteFill style={{ background: C.bg, overflow: "hidden" }}>
       {/* Two slow fields of light; coral creeps in while spend runs away. */}
       <AbsoluteFill
         style={{
-          background: `radial-gradient(60% 55% at ${30 + Math.sin(t * 0.07) * 12}% ${28 + Math.cos(t * 0.05) * 8}%, rgba(74,222,128,${0.1 - warm * 0.05}), transparent 70%)`,
+          background: `radial-gradient(60% 55% at ${30 + Math.sin(t * 0.07) * 12}% ${28 + Math.cos(t * 0.05) * 8}%, rgba(22,163,74,${0.12 - warm * 0.06}), transparent 70%)`,
         }}
       />
       <AbsoluteFill
@@ -140,7 +141,7 @@ export function Atmosphere({
       {/* Fine grain, shifted every frame, and a vignette. */}
       <AbsoluteFill
         style={{
-          opacity: 0.07,
+          opacity: 0.05,
           mixBlendMode: "overlay",
           backgroundImage:
             "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")",
@@ -150,7 +151,7 @@ export function Atmosphere({
       <AbsoluteFill
         style={{
           background:
-            "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,0.55) 100%)",
+            "radial-gradient(120% 90% at 50% 45%, transparent 60%, rgba(70,80,72,0.14) 100%)",
         }}
       />
     </AbsoluteFill>

@@ -6,7 +6,7 @@ import { Mark, Panel } from "./ui/kit";
 /** The video's thumbnail: the busiest customer, and the loss it carries. */
 export function Thumbnail() {
   return (
-    <AbsoluteFill style={{ background: C.ink }}>
+    <AbsoluteFill style={{ background: C.bg }}>
       <Atmosphere fieldOpacity={0.85} />
       <div
         style={{
@@ -24,7 +24,7 @@ export function Thumbnail() {
             fontFamily: F.sans,
             fontSize: 40,
             fontWeight: 700,
-            color: C.paper,
+            color: C.text,
             letterSpacing: "-0.02em",
           }}
         >
@@ -42,7 +42,7 @@ export function Thumbnail() {
           fontWeight: 700,
           letterSpacing: "-0.045em",
           lineHeight: 1,
-          color: C.paper,
+          color: C.text,
         }}
       >
         Your busiest customer could be{" "}
@@ -59,7 +59,7 @@ export function Thumbnail() {
         </span>
       </div>
       <Panel
-        glow="rgba(255,120,71,0.35)"
+        glow="rgba(232,85,42,0.35)"
         style={{
           position: "absolute",
           right: 140,
@@ -73,7 +73,7 @@ export function Thumbnail() {
             fontFamily: F.sans,
             fontSize: 34,
             fontWeight: 600,
-            color: C.paper,
+            color: C.text,
           }}
         >
           Customer C
@@ -82,7 +82,7 @@ export function Thumbnail() {
           style={{
             fontFamily: F.sans,
             fontSize: 24,
-            color: C.paperSoft,
+            color: C.textSoft,
             marginTop: 4,
           }}
         >
@@ -100,7 +100,7 @@ export function Thumbnail() {
         >
           −$350
         </div>
-        <div style={{ fontFamily: F.sans, fontSize: 22, color: C.paperSoft }}>
+        <div style={{ fontFamily: F.sans, fontSize: 22, color: C.textSoft }}>
           revenue minus AI API cost
         </div>
       </Panel>
