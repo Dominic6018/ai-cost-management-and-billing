@@ -57,13 +57,13 @@ function Icon({ name }: { name: string }) {
 /** The brand: the meter mark, then the name. */
 export function BrandMark() {
   return (
-    <span className="flex items-center gap-2.5">
+    <span className="flex items-center gap-3">
       <Image
         src="/brand/metervanta-mark.png"
         alt=""
-        width={28}
-        height={28}
-        className="size-7 shrink-0"
+        width={36}
+        height={36}
+        className="size-9 shrink-0"
       />
       <span className="text-[15px] font-semibold tracking-tight">
         {PRODUCT_NAME}
