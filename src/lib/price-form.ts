@@ -78,7 +78,7 @@ const optionalSearchRate = z
 /**
  * The share of the standard price a batch request costs: more than 0, at
  * most 1, up to 3 decimals (fits `numeric(4, 3)`). Empty means batch usage
- * isn't priced and is refused.
+ * isn't priced and is stored as unpriced.
  */
 const batchMultiplier = z
   .string()

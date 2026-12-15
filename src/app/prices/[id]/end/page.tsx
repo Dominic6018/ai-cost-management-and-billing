@@ -55,8 +55,8 @@ export default async function EndPricePage({
             : ", with no end"}
           . Use this when a provider retires the model; to change its rates, add
           a new price instead. After the end, usage for the model has no price
-          and is refused, as for an unknown model. Recorded usage keeps its
-          cost.
+          and is stored unpriced, as for an unknown model. Recorded usage keeps
+          its cost.
         </p>
         <EndPriceForm action={endPriceAction.bind(null, price.id)} />
       </div>

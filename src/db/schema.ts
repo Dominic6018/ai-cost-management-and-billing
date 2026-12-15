@@ -193,10 +193,10 @@ export const modelPricing = pgTable(
     }),
     // Batch requests cost this share of the standard price, every rate
     // included (Anthropic's Batch API: 0.5). Null when no batch price is
-    // configured, and batch usage for the model is refused.
+    // configured, and batch usage for the model is stored unpriced.
     batchMultiplier: numeric("batch_multiplier", { precision: 4, scale: 3 }),
     // Charged per 1,000 web searches, on top of tokens (Anthropic: $10).
-    // Null when searches aren't priced, and usage with searches is refused.
+    // Null when searches aren't priced, and usage with searches is stored unpriced.
     webSearchPer1kUsd: numeric("web_search_per_1k_usd", {
       precision: 12,
       scale: 6,

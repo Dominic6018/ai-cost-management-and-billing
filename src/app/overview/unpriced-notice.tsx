@@ -35,7 +35,7 @@ export function UnpricedNotice({
         They&apos;re stored, but not in any total, budget or export below.
         {canManagePrices
           ? " Add the missing price, then run npm run reprice to price them."
-          : " An admin can add the missing price and price them."}
+          : " Prices are shared across this installation, so whoever runs it has to add the missing one."}
       </p>
       <ul className="mt-2 list-disc pl-11">
         {shown.map((m) => (
