@@ -11,7 +11,9 @@
   --lp-ink: #0c0f0e;
   --lp-ink-raised: #131816;
   --lp-paper: #f1efe8;
-  --lp-paper-raised: #fbfaf6;
+  /* The light ground: a cool off-white tinted toward the ink's green. */
+  --lp-ground: #ecf1ed;
+  --lp-ground-raised: #f9fbfa;
   --lp-ink-soft: #4a524e;
   --lp-paper-soft: #a9b2ad;
   --lp-rule: rgb(12 15 14 / 0.14);
@@ -22,7 +24,7 @@
   --lp-coral-ink: #b9441b;
   --lp-serif: var(--font-serif), "Iowan Old Style", Georgia, serif;
   --lp-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  background: var(--lp-paper);
+  background: var(--lp-ground);
   color: var(--lp-ink);
   overflow-x: clip;
 }
@@ -39,7 +41,7 @@
 }
 
 .lp-paper {
-  background: var(--lp-paper);
+  background: var(--lp-ground);
   color: var(--lp-ink);
 }
 
@@ -458,7 +460,7 @@
 }
 
 .lp-band-paper {
-  background: var(--lp-paper);
+  background: var(--lp-ground);
 }
 
 .lp-marquee {
@@ -741,7 +743,7 @@
   inset: 0;
   padding: 0.95rem 1.1rem;
   border-radius: 14px;
-  background: var(--lp-paper-raised);
+  background: var(--lp-ground-raised);
   box-shadow:
     0 0 0 1px var(--lp-rule),
     0 22px 30px -18px rgb(12 15 14 / 0.4);
@@ -854,7 +856,7 @@
   width: min(80%, 24rem);
   padding: 1.6rem;
   border-radius: 18px;
-  background: var(--lp-paper-raised);
+  background: var(--lp-ground-raised);
   box-shadow:
     0 0 0 1px var(--lp-rule),
     0 40px 60px -30px rgb(12 15 14 / 0.45);
@@ -1152,4 +1154,99 @@
   .lp-field {
     opacity: 1;
   }
+}
+
+/* --- Account pages ------------------------------------------------------ */
+
+/* The sign-in and sign-up pages' dark panel (auth-shell.tsx): deep green
+   stage, slow colour fields, construction lines, a gradient headline. */
+.lp-stage {
+  position: relative;
+  isolation: isolate;
+  background: #07100c;
+  overflow: hidden;
+}
+
+.lp-stage .lp-display {
+  font-size: var(--lp-size, clamp(2.6rem, 6.4vw, 5.6rem));
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+}
+
+.lp-aurora {
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 120%;
+  z-index: -2;
+  pointer-events: none;
+}
+
+.lp-aurora span {
+  position: absolute;
+  width: 62vmax;
+  height: 62vmax;
+  border-radius: 50%;
+  will-change: transform;
+  animation: lp-drift 22s ease-in-out infinite alternate;
+}
+
+.lp-aurora span:nth-child(1) {
+  left: -8%;
+  top: 4%;
+  background: radial-gradient(closest-side, rgb(34 197 94 / 0.55), transparent);
+}
+
+.lp-aurora span:nth-child(2) {
+  right: -14%;
+  top: -12%;
+  background: radial-gradient(closest-side, rgb(20 184 166 / 0.4), transparent);
+  animation-duration: 28s;
+  animation-delay: -9s;
+}
+
+.lp-aurora span:nth-child(3) {
+  left: 30%;
+  top: 38%;
+  background: radial-gradient(
+    closest-side,
+    rgb(99 102 241 / 0.28),
+    transparent
+  );
+  animation-duration: 34s;
+  animation-delay: -15s;
+}
+
+@keyframes lp-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6vw, 4vh, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-4vw, 8vh, 0) scale(0.94);
+  }
+}
+
+.lp-stage .lp-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.06) 1px, transparent 1px);
+  background-size: 88px 88px;
+  mask-image: radial-gradient(
+    ellipse 70% 60% at 50% 30%,
+    #000 30%,
+    transparent 75%
+  );
+}
+
+.lp-gradient-text {
+  background: linear-gradient(100deg, #4ade80 10%, #2dd4bf 55%, #a7f3d0 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

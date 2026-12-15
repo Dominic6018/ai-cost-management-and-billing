@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { SessionUser } from "@/db/auth";
@@ -53,20 +54,17 @@ function Icon({ name }: { name: string }) {
   );
 }
 
-/** The brand: a meter in the accent colour, then the name. */
+/** The brand: the meter mark, then the name. */
 export function BrandMark() {
   return (
     <span className="flex items-center gap-2.5">
-      <svg viewBox="0 0 28 28" aria-hidden="true" className="size-7 shrink-0">
-        <rect width="28" height="28" rx="7" className="fill-brand" />
-        <path
-          d="M7.5 18.5a6.5 6.5 0 0 1 13 0M14 18.5l3.5-4"
-          fill="none"
-          stroke="white"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
+      <Image
+        src="/brand/metervanta-mark.png"
+        alt=""
+        width={28}
+        height={28}
+        className="size-7 shrink-0"
+      />
       <span className="text-[15px] font-semibold tracking-tight">
         {PRODUCT_NAME}
       </span>
