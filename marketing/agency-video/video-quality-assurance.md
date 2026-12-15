@@ -14,8 +14,8 @@ Checked on 15 Dec 2026. Results are as measured; nothing here is assumed.
 
 ## Audio
 
-- Integrated loudness −14.93 LUFS (target −14 to −16), true peak −1.32
-  dBTP, loudness range 7.4 LU, measured on the rendered MP4. Measured with ffmpeg `loudnorm` analysis;
+- Integrated loudness −14.96 LUFS (target −14 to −16), true peak −1.36
+  dBTP, loudness range 7.5 LU, measured on the landing page copy. Measured with ffmpeg `loudnorm` analysis;
   Remotion's bundled ffmpeg has no `ebur128` filter.
 - Every sound is synthesised by `scripts/audio.mjs`: no third-party music
   or samples, so no licence applies.
@@ -54,6 +54,13 @@ again, and two frames (0:45 and 2:16) were taken from the rendered MP4. Fixed:
   edge, and the tag moves to the top-right. Rechecked with captions at
   0:45, 0:50, 0:56 (the longest cue, 76 characters), 1:38 and 2:13.
 
+New logo (15 Dec 2026): the reveal, end card and thumbnail use the new
+logo, and every product screen was captured again so its sidebar shows it
+too. Outside the sidebar, seven of the eight screens used match the previous
+captures pixel for pixel; on the customers screen the month-end forecasts
+differ by a few cents. Checked on frames from the rendered MP4s at 0:45,
+1:03, 1:10, 1:56, 2:31 and 2:57.
+
 ## Content checks against the brief
 
 | Requirement                                                                        | Result                                                                    |
@@ -67,7 +74,7 @@ again, and two frames (0:45 and 2:16) were taken from the rendered MP4. Fixed:
 | No model routing, no reversed charges, no savings claims, no testimonials or logos | None in the video (see claims-and-sources.md)                             |
 | Captions                                                                           | Burned-in version plus .srt and .vtt                                      |
 | End card visible at least 4 s                                                      | 5.5 s                                                                     |
-| Loudness −14 to −16 LUFS                                                           | −14.93 LUFS                                                               |
+| Loudness −14 to −16 LUFS                                                           | −14.96 LUFS                                                               |
 | Narration                                                                          | **Not met**: no voice available here (see Audio)                          |
 
 ## Rendering
