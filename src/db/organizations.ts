@@ -1,7 +1,13 @@
 import { asc, count, eq } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { normalizeEmail } from "./auth";
-import { organizations, projects, users, type Organization } from "./schema";
+import {
+  alertRecipients,
+  organizations,
+  projects,
+  users,
+  type Organization,
+} from "./schema";
 
 /** Any Drizzle Postgres database, so the CLI and tests can pass their own. */
 type Database = Pick<
@@ -71,7 +77,8 @@ export async function listOrganizations(
 
 /**
  * Moves an account to an organization. The organization is read on every
- * request, so it applies straight away, without signing the user out.
+ * request, so it applies straight away, without signing the user out. It
+ * stops getting the old organization's alert emails.
  */
 export async function setUserOrganization(
   db: Pick<Database, "transaction">,
@@ -86,12 +93,16 @@ export async function setUserOrganization(
   return db.transaction(async (tx) => {
     const where = eq(users.email, normalizeEmail(email));
     const [before] = await tx
-      .select({ slug: organizations.slug })
+      .select({ id: users.id, slug: organizations.slug })
       .from(users)
       .innerJoin(organizations, eq(organizations.id, users.organizationId))
       .where(where)
       .for("update", { of: users });
     if (!before) return { ok: false, error: "user_not_found" } as const;
+    // The old organization's admins chose them; the new one's haven't.
+    await tx
+      .delete(alertRecipients)
+      .where(eq(alertRecipients.userId, before.id));
     const [user] = await tx
       .update(users)
       .set({ organizationId: organization.id })

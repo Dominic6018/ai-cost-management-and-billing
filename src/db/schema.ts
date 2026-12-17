@@ -615,6 +615,8 @@ export const users = pgTable(
       .on(t.oidcSubject)
       .where(sql`${t.oidcSubject} is not null`),
     index("users_organization_id_idx").on(t.organizationId),
+    // The target of alert_recipients' (user, organization) foreign key.
+    uniqueIndex("users_id_organization_idx").on(t.id, t.organizationId),
     check("users_role_valid", sql`${t.role} in ('admin', 'member', 'viewer')`),
   ],
 );
@@ -852,6 +854,7 @@ export const AUDIT_ACTIONS = [
   "circuit.closed",
   "circuit.reset",
   "billing.usage_trued_up",
+  "organization.alert_recipients_changed",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -889,7 +892,7 @@ export const auditLog = pgTable(
     ),
     check(
       "audit_log_action_valid",
-      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset', 'billing.usage_trued_up')`,
+      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset', 'billing.usage_trued_up', 'organization.alert_recipients_changed')`,
     ),
   ],
 );
@@ -1237,7 +1240,18 @@ export const reconciliationLines = pgTable(
 
 export type ReconciliationLine = typeof reconciliationLines.$inferSelect;
 
-export const ALERT_CHANNELS = ["webhook", "slack", "email"] as const;
+/**
+ * Where a notification goes. "webhook", "slack" and "email" are the
+ * installation's BUDGET_ALERT_* destinations, used for the default
+ * organization only; "team_email" is one email to the accounts an
+ * organization's admins chose (alert_recipients).
+ */
+export const ALERT_CHANNELS = [
+  "webhook",
+  "slack",
+  "email",
+  "team_email",
+] as const;
 export type AlertChannel = (typeof ALERT_CHANNELS)[number];
 
 /**
@@ -1280,8 +1294,34 @@ export const budgetNotifications = pgTable(
     ),
     check(
       "budget_notifications_channel_valid",
-      sql`${t.channel} in ('webhook', 'slack', 'email')`,
+      sql`${t.channel} in ('webhook', 'slack', 'email', 'team_email')`,
     ),
+  ],
+);
+
+/**
+ * The accounts an organization's alerts are emailed to, chosen by its
+ * admins on /team. The foreign key to (user, organization) means only an
+ * account in that organization can be one; deleting the account removes
+ * it, and moving the account to another organization removes it first.
+ */
+export const alertRecipients = pgTable(
+  "alert_recipients",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.userId] }),
+    foreignKey({
+      columns: [t.userId, t.organizationId],
+      foreignColumns: [users.id, users.organizationId],
+    }).onDelete("cascade"),
   ],
 );
 
@@ -1326,7 +1366,7 @@ export const spendSignalNotifications = pgTable(
     ),
     check(
       "spend_signal_notifications_channel_valid",
-      sql`${t.channel} in ('webhook', 'slack', 'email')`,
+      sql`${t.channel} in ('webhook', 'slack', 'email', 'team_email')`,
     ),
   ],
 );
@@ -1416,7 +1456,7 @@ export const customerLimitNotifications = pgTable(
     ),
     check(
       "customer_limit_notifications_channel_valid",
-      sql`${t.channel} in ('webhook', 'slack', 'email')`,
+      sql`${t.channel} in ('webhook', 'slack', 'email', 'team_email')`,
     ),
   ],
 );

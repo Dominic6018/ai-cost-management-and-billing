@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { db } from "@/db";
 import { listOrganizationAccounts } from "@/db/accounts";
+import { listAlertRecipientIds } from "@/db/alert-recipients";
 import { listPendingInvitations } from "@/db/invitations";
 import { USER_ROLES } from "@/db/schema";
 import { requirePermission } from "@/lib/auth";
+import { emailSender } from "@/lib/budget-notifications";
 import {
   parseTeamStatus,
   ROLE_DESCRIPTIONS,
@@ -15,6 +17,7 @@ import {
   createResetLinkAction,
   inviteAction,
   revokeInvitationAction,
+  setAlertRecipientsAction,
 } from "./actions";
 import { InviteForm } from "./invite-form";
 import { ResetLinkForm } from "./reset-link-form";
@@ -48,10 +51,12 @@ export default async function TeamPage({
   const status = parseTeamStatus((await searchParams).status);
   const message = status ? TEAM_STATUS_MESSAGES[status] : null;
   const now = new Date();
-  const [accounts, invitations] = await Promise.all([
+  const [accounts, invitations, alertRecipients] = await Promise.all([
     listOrganizationAccounts(db, user.organizationId, now),
     listPendingInvitations(db, user.organizationId),
+    listAlertRecipientIds(db, user.organizationId),
   ]);
+  const emailReady = emailSender(process.env) !== null;
 
   return (
     <DashboardShell user={user} current="/team">
@@ -108,6 +113,9 @@ export default async function TeamPage({
               <th scope="col" className="px-4 py-3 font-medium">
                 Password
               </th>
+              <th scope="col" className="px-4 py-3 font-medium">
+                Alert emails
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -163,11 +171,43 @@ export default async function TeamPage({
                     email={account.email}
                   />
                 </td>
+                <td className="px-4 py-3">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      name="alertRecipient"
+                      value={account.id}
+                      form="alert-recipients"
+                      defaultChecked={alertRecipients.has(account.id)}
+                      data-testid="alert-recipient"
+                    />
+                    <span className="sr-only">
+                      Send alert emails to {account.email}
+                    </span>
+                  </label>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      <form
+        id="alert-recipients"
+        action={setAlertRecipientsAction}
+        className="flex max-w-2xl flex-col items-start gap-2 text-sm"
+      >
+        <p className="text-secondary">
+          The accounts checked under <strong>Alert emails</strong> get one email
+          for each budget, forecast, spike, customer-limit and circuit-breaker
+          alert about your organization.
+          {!emailReady &&
+            " Whoever runs this installation hasn't set up email yet, so none are sent until they do."}
+        </p>
+        <button type="submit" className="btn btn-secondary px-3 py-1">
+          Save alert recipients
+        </button>
+      </form>
 
       <section
         className="flex flex-col gap-4"

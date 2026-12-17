@@ -5,10 +5,12 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { changeAccountRole } from "@/db/accounts";
+import { setAlertRecipients } from "@/db/alert-recipients";
 import { audited, userActor } from "@/db/audit";
 import { createInvitation, revokeInvitation } from "@/db/invitations";
 import { createResetLink, findOrganizationAccount } from "@/db/password-reset";
 import {
+  alertRecipientsChangedEntry,
   invitationRevokedEntry,
   invitedEntry,
   roleChangedEntry,
@@ -145,6 +147,36 @@ export async function createResetLinkAction(
       expiresAt: result.expiresAt.toISOString(),
     },
   };
+}
+
+/**
+ * Sets which accounts of the admin's organization get its alert emails:
+ * the checked ones. Only accounts in the organization can be chosen.
+ */
+export async function setAlertRecipientsAction(
+  formData: FormData,
+): Promise<void> {
+  const user = await requirePermission("team:manage");
+  const userIds = formData
+    .getAll("alertRecipient")
+    .filter((value): value is string => typeof value === "string");
+  const result = await audited(db, userActor(user), async (tx) => {
+    const set = await setAlertRecipients(tx, {
+      organizationId: user.organizationId,
+      userIds,
+    });
+    return {
+      result: set,
+      entry: set.ok ? alertRecipientsChangedEntry(set) : null,
+    };
+  });
+  const status: TeamStatus = result.ok
+    ? "alerts_saved"
+    : result.error === "too_many_recipients"
+      ? "alerts_too_many"
+      : "alerts_not_in_organization";
+  revalidatePath("/team");
+  redirect(`/team?status=${status}`);
 }
 
 /** Revokes an open invitation of the admin's organization. */
