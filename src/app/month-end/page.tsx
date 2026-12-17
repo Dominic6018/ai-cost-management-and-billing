@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DashboardShell } from "../dashboard-shell";
 import { db } from "@/db";
 import { customersOnPlans } from "@/db/billing-charges";
+import { DEFAULT_ORGANIZATION_ID } from "@/db/schema";
 import { findLateUsage } from "@/db/late-usage";
 import { requireUser } from "@/lib/auth";
 import { monthLabel } from "@/lib/billing";
@@ -52,6 +53,8 @@ function Step({
 export default async function MonthEndPage() {
   const user = await requireUser("/month-end");
   const canManage = can(user, "billing:manage");
+  const installOwner = user.organizationId === DEFAULT_ORGANIZATION_ID;
+  const canInvoice = can(user, "stripe:invoice");
   const now = new Date();
   const months = finishedMonths(now);
   const lastMonth = `${months[0]}-01`;
@@ -198,7 +201,21 @@ export default async function MonthEndPage() {
           </Link>{" "}
           page.
         </p>
-        {!stripe.enabled ? (
+        {!installOwner ? (
+          <p
+            className="empty-state px-3 py-2 text-sm text-secondary"
+            data-testid="stripe-install-only"
+          >
+            Stripe invoicing uses this installation&apos;s own Stripe account,
+            so only its operator can draft invoices. Charging the month and
+            applying credit work here as usual: bill your customers from the
+            ledger, or share their statements with{" "}
+            <Link href="/revenue/portal" className="underline">
+              portal links
+            </Link>
+            .
+          </p>
+        ) : !stripe.enabled ? (
           <p
             className="empty-state px-3 py-2 text-sm text-secondary"
             data-testid="stripe-off"
@@ -208,7 +225,7 @@ export default async function MonthEndPage() {
             to the app&apos;s environment to draft invoices from here.
           </p>
         ) : (
-          canManage && (
+          canInvoice && (
             <RunForm
               action={createInvoicesAction}
               button={`Create draft invoices (${stripe.mode} mode)`}

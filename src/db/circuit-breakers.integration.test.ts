@@ -126,6 +126,22 @@ const breakerOf = async (projectId: string) =>
     .from(circuitBreakers)
     .where(eq(circuitBreakers.projectId, projectId));
 
+/** Resolves with the promise, or rejects if it takes longer than `ms`. */
+function within<T>(ms: number, promise: Promise<T>): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`still waiting after ${ms} ms`)), ms),
+    ),
+  ]);
+}
+
+/** Thrown to roll back a test's transaction once it has checked what it needs. */
+class Rollback extends Error {}
+const rolledBack = (error: unknown) => {
+  if (!(error instanceof Rollback)) throw error;
+};
+
 describe("circuit breaker", () => {
   it("stops a runaway agent long before its budget is gone", async () => {
     // $1 a minute per run; the month allows $100.
@@ -481,6 +497,44 @@ describe("circuit breaker", () => {
       );
       expect(runs.flatMap((r) => sentFor(r, row.id))).toEqual(["sent"]);
     });
+  });
+
+  it("doesn't hold up usage while it's reset or its settings are saved", async () => {
+    const id = await project({ breakerMaxStepUsd: "0.50" });
+    await reserveBudget(db, id, step("big", { customerId: "cus_l" }, "1.00"));
+    const [row] = await breakerOf(id);
+    const store = (key: string) =>
+      within(
+        3_000,
+        recordUsage(db, {
+          ...usage(id, key, ""),
+          reservationId: undefined,
+          requestId: `${key}-${randomUUID()}`,
+        }),
+      );
+
+    await db
+      .transaction(async (tx) => {
+        expect((await resetBreaker(tx, admin, own, row.id)).ok).toBe(true);
+        expect((await store("reset")).ok).toBe(true);
+        throw new Rollback();
+      })
+      .catch(rolledBack);
+    await db
+      .transaction(async (tx) => {
+        const saved = await saveBreakerSettings(tx, admin, own, id, {
+          breakerMode: "monitor",
+          breakerWindowSeconds: 120,
+          breakerMaxWindowSpendUsd: null,
+          breakerMaxWindowRequests: null,
+          breakerMaxStepUsd: "0.50",
+          breakerCooldownSeconds: 900,
+        });
+        expect(saved.ok).toBe(true);
+        expect((await store("save")).ok).toBe(true);
+        throw new Rollback();
+      })
+      .catch(rolledBack);
   });
 
   it("saves its settings, audited, in the admin's organization only", async () => {
