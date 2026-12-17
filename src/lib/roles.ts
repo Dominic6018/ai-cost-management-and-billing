@@ -21,6 +21,10 @@ const ALLOWED_ROLES = {
   // What customers are billed: customers, plans, charges and credit.
   // Everyone can read it; changing it moves money, so only admins do.
   "billing:manage": ["admin"],
+  // Invoices are drafted in the install's one Stripe account, which is
+  // the operator's, so like prices it is for the install's owners only.
+  // Other organizations still charge, credit and keep their own ledger.
+  "stripe:invoice": ["admin"],
   // Provider bills cover the whole install, so like prices they are for
   // the install's owners only.
   "reconciliation:read": ["admin"],
@@ -31,6 +35,7 @@ export type Permission = keyof typeof ALLOWED_ROLES;
 const INSTALL_WIDE: ReadonlySet<Permission> = new Set([
   "prices:manage",
   "reconciliation:read",
+  "stripe:invoice",
 ]);
 
 export function can(
