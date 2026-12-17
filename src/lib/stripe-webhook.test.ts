@@ -125,3 +125,32 @@ describe("parseStripeEvent", () => {
     }
   });
 });
+
+describe("parseStripeEvent, for refunds", () => {
+  const refund = (type: string, object: unknown) =>
+    JSON.stringify({
+      id: "evt_r",
+      type,
+      livemode: true,
+      created: T,
+      data: { object },
+    });
+
+  it.each(["refund.created", "refund.updated", "refund.failed"])(
+    "reads the refund's ID from %s, to look the refund up",
+    (type) => {
+      expect(
+        parseStripeEvent(refund(type, { id: "re_1", object: "refund" })),
+      ).toMatchObject({ ok: true, invoice: null, refundId: "re_1" });
+    },
+  );
+
+  it("ignores other refund-shaped events", () => {
+    const parsed = parseStripeEvent(
+      refund("charge.refunded", { id: "ch_1", object: "charge" }),
+    );
+    expect(parsed.ok && parsed.refundId).toBeUndefined();
+    const noId = parseStripeEvent(refund("refund.created", {}));
+    expect(noId.ok && noId.refundId).toBeUndefined();
+  });
+});

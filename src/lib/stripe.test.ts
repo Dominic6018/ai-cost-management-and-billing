@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  lookupRefund,
+  REFUND_API_VERSION,
   createStripeClient,
   formEncode,
   microsToCents,
@@ -160,5 +162,96 @@ describe("createStripeClient", () => {
     await expect(empty.post("/invoices", {}, "k")).rejects.toBeInstanceOf(
       StripeError,
     );
+  });
+});
+
+describe("lookupRefund", () => {
+  const config = {
+    enabled: true as const,
+    secretKey: LIVE_KEY,
+    mode: "live" as const,
+  };
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status });
+
+  it("reads the refund and the invoices its payment paid, with a pinned API version", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async (url) =>
+      String(url).includes("/refunds/")
+        ? json({
+            id: "re_1",
+            object: "refund",
+            amount: 2000,
+            currency: "usd",
+            status: "succeeded",
+            payment_intent: "pi_1",
+          })
+        : json({
+            object: "list",
+            data: [{ id: "inpay_1", invoice: "in_1" }],
+            has_more: false,
+          }),
+    );
+    expect(
+      await lookupRefund(createStripeClient(config, fetch), "re_1"),
+    ).toEqual({
+      id: "re_1",
+      status: "succeeded",
+      amountCents: 2000n,
+      currency: "usd",
+      stripeInvoiceIds: ["in_1"],
+    });
+    const [refundUrl, refundInit] = fetch.mock.calls[0];
+    expect(String(refundUrl)).toBe("https://api.stripe.com/v1/refunds/re_1");
+    expect(refundInit?.method).toBe("GET");
+    const [paymentsUrl, paymentsInit] = fetch.mock.calls[1];
+    expect(String(paymentsUrl)).toBe(
+      "https://api.stripe.com/v1/invoice_payments?payment%5Btype%5D=payment_intent&payment%5Bpayment_intent%5D=pi_1&limit=10",
+    );
+    for (const init of [refundInit, paymentsInit]) {
+      expect((init?.headers as Record<string, string>)["stripe-version"]).toBe(
+        REFUND_API_VERSION,
+      );
+    }
+    expect(REFUND_API_VERSION).toBe("2025-03-31.basil");
+  });
+
+  it("finds no invoice for a refund without a payment intent", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      json({
+        id: "re_2",
+        amount: 100,
+        currency: "usd",
+        status: "pending",
+        payment_intent: null,
+      }),
+    );
+    expect(
+      await lookupRefund(createStripeClient(config, fetch), "re_2"),
+    ).toMatchObject({ status: "pending", stripeInvoiceIds: [] });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws when Stripe refuses or can't be reached", async () => {
+    const refused = vi.fn<typeof globalThis.fetch>(async () =>
+      json({ error: { message: "No such refund" } }, 404),
+    );
+    await expect(
+      lookupRefund(createStripeClient(config, refused), "re_x"),
+    ).rejects.toThrow(/No such refund/);
+    const down = vi.fn<typeof globalThis.fetch>(async () => {
+      throw new Error("ECONNRESET");
+    });
+    await expect(
+      lookupRefund(createStripeClient(config, down), "re_x"),
+    ).rejects.toThrow(/Couldn't reach Stripe/);
+  });
+
+  it("rejects a refund with an unexpected shape rather than guessing", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      json({ id: "re_3", amount: "20", currency: "usd", status: "succeeded" }),
+    );
+    await expect(
+      lookupRefund(createStripeClient(config, fetch), "re_3"),
+    ).rejects.toThrow(/unexpected/);
   });
 });

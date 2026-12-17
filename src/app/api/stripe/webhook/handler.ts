@@ -1,4 +1,5 @@
 import type { WebhookOutcome } from "@/db/stripe-webhooks";
+import type { RefundLookup } from "@/lib/stripe";
 import {
   parseStripeEvent,
   verifyStripeSignature,
@@ -15,7 +16,13 @@ export interface StripeWebhookDeps {
   record: (
     event: StripeEvent,
     invoice: InvoiceEvent | null,
+    refund: RefundLookup | null,
   ) => Promise<WebhookOutcome>;
+  /**
+   * Reads a live refund back from Stripe; null when the app has no live
+   * Stripe key to read it with. Throws when Stripe can't be reached.
+   */
+  lookupRefund?: (refundId: string) => Promise<RefundLookup | null>;
   now?: () => Date;
 }
 
@@ -29,7 +36,9 @@ const error = (status: number, code: string, message: string) =>
  * `POST /api/stripe/webhook`: Stripe's invoice events, verified by their
  * signature and recorded once. Answers 2xx for anything it accepts, even
  * events it ignores, so Stripe doesn't retry them; a failure to record
- * is a 500, which Stripe retries.
+ * is a 500, which Stripe retries. A live refund event is read back from
+ * Stripe first; if that fails, nothing is recorded and the 500 makes
+ * Stripe send it again.
  */
 export function createStripeWebhookHandler(deps: StripeWebhookDeps) {
   return async function handleStripeWebhook(request: Request) {
@@ -58,7 +67,24 @@ export function createStripeWebhookHandler(deps: StripeWebhookDeps) {
     if (!parsed.ok) {
       return error(400, "invalid_event", "Not a Stripe event");
     }
-    const result = await deps.record(parsed.event, parsed.invoice);
+    let refund: RefundLookup | null = null;
+    // Only live refunds can change the ledger, so only they're read back.
+    if (parsed.refundId && parsed.event.livemode && deps.lookupRefund) {
+      try {
+        refund = await deps.lookupRefund(parsed.refundId);
+      } catch (cause) {
+        console.error(
+          `Couldn't read refund ${parsed.refundId} from Stripe:`,
+          cause instanceof Error ? cause.message : cause,
+        );
+        return error(
+          500,
+          "stripe_unavailable",
+          "Couldn't read the refund from Stripe; retry later",
+        );
+      }
+    }
+    const result = await deps.record(parsed.event, parsed.invoice, refund);
     return Response.json(
       { received: true, ...result },
       { headers: { "cache-control": "no-store" } },

@@ -113,7 +113,7 @@ Each run creates a **draft** invoice in Stripe, in USD, for the customer's ledge
 Stripe tells the tracker what happens to its invoices through a webhook, `POST /api/stripe/webhook`. It's off until the app has the endpoint's signing secret, `STRIPE_WEBHOOK_SECRET`. The **app** receives webhooks, so the secret goes where the app reads its settings: `.env.local` for `npm run dev`, or your host's environment in production.
 
 - **Locally**, with the [Stripe CLI](https://docs.stripe.com/stripe-cli): `stripe listen --forward-to localhost:3000/api/stripe/webhook` prints a signing secret (`whsec_...`) to put in `.env.local`, then forwards your sandbox's events while it runs.
-- **Deployed**, in the Stripe dashboard under Developers → Webhooks: add an endpoint at `https://<your host>/api/stripe/webhook` for the events `invoice.finalized`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided` and `invoice.marked_uncollectible`, and use its signing secret.
+- **Deployed**, in the Stripe dashboard under Developers → Webhooks: add an endpoint at `https://<your host>/api/stripe/webhook` for the events `invoice.finalized`, `invoice.paid`, `invoice.payment_failed`, `invoice.voided`, `invoice.marked_uncollectible`, `refund.created`, `refund.updated` and `refund.failed`, and use its signing secret.
 
 What happens to each request:
 
@@ -121,6 +121,7 @@ What happens to each request:
 - **Once.** Every event is stored by its ID, so when Stripe delivers one again it's acknowledged and nothing changes twice.
 - **The tracker's invoices only.** An invoice event for an invoice the tracker created, in the same mode (sandbox events can't touch live invoices), goes into that invoice's history: open, paid, payment failed, void or uncollectible. Every other event is acknowledged and ignored.
 - **Payments reduce what's owed.** When a live invoice is paid in USD, a **payment** entry for the amount paid goes on the ledger, once per invoice, with an audit entry. Payments aren't revenue: [revenue](#revenue-and-ai-api-cost) is what was billed. Sandbox payments are recorded in the invoice's history but never change the ledger, as sandbox invoicing doesn't either.
+- **Refunds give money back.** When a refund made in Stripe succeeds on a live invoice the tracker created, in USD, a **refund** entry for the amount refunded goes on the ledger, once per refund, with an audit entry; partial refunds each post their own. If the refund then fails or is canceled, a second, negative refund entry undoes it, once. The tracker reads each refund from Stripe when its event arrives, so events in any order, or repeated, land the same; that needs the app's live `STRIPE_SECRET_KEY` (with `STRIPE_ALLOW_LIVE=true`). If Stripe can't be reached the webhook answers 500 and Stripe retries it later. Sandbox refunds, and refunds of other invoices, are acknowledged and ignored. Refund entries are never invoiced, since Stripe already paid them out, and aren't revenue.
 
 `npm run billing -- stripe-invoices --customer cus_42` lists a customer's invoices with their latest status. A failed payment or a void invoice changes nothing on the ledger: correct it with an adjustment if needed.
 
@@ -184,13 +185,13 @@ Working links are listed on the page and by `npm run billing -- portal-links`, w
 | Column                    | What it is                                                                                                                    |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Revenue                   | What the ledger billed for the month: its plan fees, usage charges and true-ups, and adjustments and reversals made during it |
-| Collected                 | Of that revenue, the entries on a Stripe invoice that was paid, in live mode, at their exact ledger amounts                   |
-| Outstanding               | Revenue less collected: unpaid, or not yet invoiced                                                                           |
+| Collected                 | Of that revenue, the entries on a Stripe invoice that was paid, in live mode, at their exact ledger amounts, less refunds     |
+| Outstanding               | Revenue less collected: unpaid, refunded, or not yet invoiced                                                                 |
 | AI API cost               | The recorded cost of the customer's usage that month, across the organization's projects, as on the rest of the dashboard     |
 | Revenue minus AI API cost | Revenue less AI API cost. It leaves out hosting, staff and every other cost, so it isn't profit and isn't called that         |
 | Share of revenue          | That difference as a share of revenue, rounded toward zero to a tenth of a percent; blank without revenue                     |
 
-- **Billed isn't collected.** An invoice counts as collected once Stripe reports it paid (`invoice.paid`); open, failed and void invoices don't. Test-mode payments aren't money, so they're never collected, as on the ledger. Refunds made in Stripe aren't recorded, so a refunded invoice still reads as collected.
+- **Billed isn't collected.** An invoice counts as collected once Stripe reports it paid (`invoice.paid`); open, failed and void invoices don't. Test-mode payments aren't money, so they're never collected, as on the ledger. Refunds made in Stripe come off what was collected in the month they were made, and a refund that later failed adds it back; revenue stays as billed.
 - **Customers who cost more than they were billed are flagged,** including customers billed nothing for usage they had. Usage with no customer isn't, since there's no one to bill. The command marks them `COSTS MORE THAN BILLED` and prints collected and outstanding under each customer with revenue.
 - **Applied credit isn't less revenue.** It's how a bill was paid. Give a discount as a negative adjustment instead.
 - **A month's charges count in that month,** even when they're posted early the next month. Adjustments and reversals count in the month they're made, so reversing last month's fee lowers this month's revenue.

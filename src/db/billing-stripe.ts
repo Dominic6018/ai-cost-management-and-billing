@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { and, asc, eq, sql } from "drizzle-orm";
+﻿import { createHash } from "node:crypto";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import type { AuditEntry } from "@/lib/audit";
@@ -146,6 +146,8 @@ export async function invoiceOpenEntries<
           and(
             eq(billingLedgerEntries.organizationId, customer.organizationId),
             eq(billingLedgerEntries.customerId, customer.id),
+            // Stripe made the refund; invoicing it would charge it twice.
+            ne(billingLedgerEntries.kind, "refund"),
             sql`not exists (select 1 from ${billingStripeInvoiceItems} where ${billingStripeInvoiceItems.ledgerEntryId} = ${billingLedgerEntries.id} and ${billingStripeInvoiceItems.mode} = ${client.mode})`,
           ),
         )

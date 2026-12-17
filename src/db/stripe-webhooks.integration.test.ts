@@ -5,6 +5,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, describe, expect, it } from "vitest";
 import { parseEnv } from "@/lib/env";
+import type { RefundLookup } from "@/lib/stripe";
 import type { InvoiceEvent, StripeEvent } from "@/lib/stripe-webhook";
 import { COMMAND_LINE, type AuditActor } from "./audit";
 import {
@@ -225,5 +226,237 @@ describe("Stripe webhook events", () => {
         .set({ status: "void" })
         .where(eq(billingStripeInvoiceEvents.invoiceId, live.id)),
     ).rejects.toThrow();
+  });
+});
+
+describe("Stripe refunds", () => {
+  /** A refund event, and the refund as the app reads it back from Stripe. */
+  function refundEvent(
+    type: "refund.created" | "refund.updated" | "refund.failed",
+    refund: Partial<RefundLookup> & Pick<RefundLookup, "stripeInvoiceIds">,
+    options: { livemode?: boolean } = {},
+  ) {
+    seconds += 60;
+    const event: StripeEvent = {
+      id: `evt_${randomUUID().slice(0, 12)}`,
+      type,
+      livemode: options.livemode ?? true,
+      created: new Date(seconds * 1000),
+    };
+    const lookup: RefundLookup = {
+      id: "re_1",
+      status: "succeeded",
+      amountCents: 2000n,
+      currency: "usd",
+      ...refund,
+    };
+    return { event, lookup };
+  }
+  const recordRefund = (e: ReturnType<typeof refundEvent>) =>
+    recordStripeEvent(db, e.event, null, e.lookup);
+
+  const refunds = (customerId: string) =>
+    db
+      .select({
+        amountUsd: billingLedgerEntries.amountUsd,
+        entryKey: billingLedgerEntries.entryKey,
+        createdBy: billingLedgerEntries.createdBy,
+      })
+      .from(billingLedgerEntries)
+      .where(
+        and(
+          eq(billingLedgerEntries.customerId, customerId),
+          eq(billingLedgerEntries.kind, "refund"),
+        ),
+      )
+      .orderBy(billingLedgerEntries.createdAt);
+
+  /** A live invoice of $64.00, paid. */
+  async function paidInvoice() {
+    const t = await setup();
+    const live = await t.invoice("live");
+    await record(stripeEvent(live.stripeInvoiceId, "invoice.paid"));
+    expect(await t.balance()).toBe(0n);
+    return { ...t, live };
+  }
+
+  it("posts a succeeded refund once, however often Stripe sends it", async () => {
+    const t = await paidInvoice();
+    const id = `re_${randomUUID().slice(0, 12)}`;
+    const created = refundEvent("refund.created", {
+      id,
+      stripeInvoiceIds: [t.live.stripeInvoiceId],
+    });
+    expect(await recordRefund(created)).toEqual({
+      outcome: "recorded",
+      refund: "posted",
+    });
+    // The customer got $20.00 of their $64.00 back, so owes it again
+    // unless an adjustment says otherwise.
+    expect(await t.balance()).toBe(20_000_000n);
+    expect(await refunds(t.customer.id)).toEqual([
+      {
+        amountUsd: "20.000000",
+        entryKey: `stripe:refund:${id}`,
+        createdBy: "Stripe webhook",
+      },
+    ]);
+
+    // The same event again, and a later event for the same refund.
+    expect(await recordRefund(created)).toEqual({ outcome: "duplicate" });
+    expect(
+      await recordRefund(
+        refundEvent("refund.updated", {
+          id,
+          stripeInvoiceIds: [t.live.stripeInvoiceId],
+        }),
+      ),
+    ).toEqual({ outcome: "recorded", refund: "unchanged" });
+    expect(await refunds(t.customer.id)).toHaveLength(1);
+
+    const audited = await db
+      .select({ action: auditLog.action, details: auditLog.details })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.organizationId, t.organization.id),
+          eq(auditLog.action, "billing.stripe_refunded"),
+        ),
+      );
+    expect(audited).toHaveLength(1);
+    expect(audited[0].details).toMatchObject({
+      refundId: id,
+      amountUsd: "20.000000",
+    });
+  });
+
+  it("posts once when the update arrives before the creation", async () => {
+    const t = await paidInvoice();
+    const id = `re_${randomUUID().slice(0, 12)}`;
+    const refund = { id, stripeInvoiceIds: [t.live.stripeInvoiceId] };
+    const created = refundEvent("refund.created", refund);
+    const updated = refundEvent("refund.updated", refund);
+    expect((await recordRefund(updated)).outcome).toBe("recorded");
+    expect(await recordRefund(created)).toEqual({
+      outcome: "recorded",
+      refund: "unchanged",
+    });
+    expect(await refunds(t.customer.id)).toHaveLength(1);
+  });
+
+  it("undoes a posted refund that later fails, once, with a new entry", async () => {
+    const t = await paidInvoice();
+    const id = `re_${randomUUID().slice(0, 12)}`;
+    const ids = [t.live.stripeInvoiceId];
+    await recordRefund(
+      refundEvent("refund.created", { id, stripeInvoiceIds: ids }),
+    );
+    const failed = { id, stripeInvoiceIds: ids, status: "failed" as const };
+    expect(await recordRefund(refundEvent("refund.failed", failed))).toEqual({
+      outcome: "recorded",
+      refund: "undone",
+    });
+    expect(await recordRefund(refundEvent("refund.updated", failed))).toEqual({
+      outcome: "recorded",
+      refund: "unchanged",
+    });
+    expect((await refunds(t.customer.id)).map((r) => r.amountUsd)).toEqual([
+      "20.000000",
+      "-20.000000",
+    ]);
+    expect(await t.balance()).toBe(0n);
+  });
+
+  it("posts nothing for a refund that's pending, or failed before it was posted", async () => {
+    const t = await paidInvoice();
+    const ids = [t.live.stripeInvoiceId];
+    const pending = `re_${randomUUID().slice(0, 12)}`;
+    expect(
+      await recordRefund(
+        refundEvent("refund.created", {
+          id: pending,
+          stripeInvoiceIds: ids,
+          status: "pending",
+        }),
+      ),
+    ).toEqual({ outcome: "recorded", refund: "unchanged" });
+    // Its creation event arriving after it failed: nothing to post.
+    const failed = `re_${randomUUID().slice(0, 12)}`;
+    for (const type of ["refund.created", "refund.failed"] as const) {
+      expect(
+        await recordRefund(
+          refundEvent(type, {
+            id: failed,
+            stripeInvoiceIds: ids,
+            status: "failed",
+          }),
+        ),
+      ).toEqual({ outcome: "recorded", refund: "unchanged" });
+    }
+    expect(await refunds(t.customer.id)).toEqual([]);
+
+    // The pending refund succeeding is posted then.
+    expect(
+      await recordRefund(
+        refundEvent("refund.updated", { id: pending, stripeInvoiceIds: ids }),
+      ),
+    ).toEqual({ outcome: "recorded", refund: "posted" });
+  });
+
+  it("posts each partial refund", async () => {
+    const t = await paidInvoice();
+    for (const amountCents of [1000n, 550n]) {
+      await recordRefund(
+        refundEvent("refund.created", {
+          id: `re_${randomUUID().slice(0, 12)}`,
+          amountCents,
+          stripeInvoiceIds: [t.live.stripeInvoiceId],
+        }),
+      );
+    }
+    expect((await refunds(t.customer.id)).map((r) => r.amountUsd)).toEqual([
+      "10.000000",
+      "5.500000",
+    ]);
+  });
+
+  it("ignores refunds of other invoices, test mode and other currencies", async () => {
+    const t = await paidInvoice();
+    const test = await t.invoice("test");
+    for (const e of [
+      refundEvent("refund.created", { stripeInvoiceIds: ["in_not_ours"] }),
+      refundEvent("refund.created", { stripeInvoiceIds: [] }),
+      refundEvent(
+        "refund.created",
+        { stripeInvoiceIds: [t.live.stripeInvoiceId] },
+        { livemode: false },
+      ),
+      refundEvent("refund.created", {
+        stripeInvoiceIds: [test.stripeInvoiceId],
+      }),
+      refundEvent("refund.created", {
+        stripeInvoiceIds: [t.live.stripeInvoiceId],
+        currency: "eur",
+      }),
+    ]) {
+      e.lookup.id = `re_${randomUUID().slice(0, 12)}`;
+      expect(await recordRefund(e)).toEqual({ outcome: "ignored" });
+    }
+    // A test-mode refund event is never looked up, so it has no refund.
+    seconds += 60;
+    expect(
+      await recordStripeEvent(
+        db,
+        {
+          id: `evt_${randomUUID().slice(0, 12)}`,
+          type: "refund.created",
+          livemode: false,
+          created: new Date(seconds * 1000),
+        },
+        null,
+        null,
+      ),
+    ).toEqual({ outcome: "ignored" });
+    expect(await refunds(t.customer.id)).toEqual([]);
   });
 });

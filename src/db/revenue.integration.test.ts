@@ -312,6 +312,37 @@ describe("revenue and AI API cost by customer", () => {
     expect(after.flagged).toBe(1);
   });
 
+  it("takes refunds made in the month off what was collected, not off revenue", async () => {
+    const t = await setup();
+    const fee = await t.entry({
+      planId: t.plan.id,
+      period: OCTOBER,
+      kind: "plan_fee",
+      amountUsd: "99",
+    });
+    const paid = await t.invoice("live", [fee]);
+    await paid("paid");
+    const refund = (amountUsd: string, createdAt: string) =>
+      t.entry({
+        kind: "refund",
+        amountUsd,
+        entryKey: `stripe:refund:${randomUUID()}`,
+        createdAt: new Date(createdAt),
+      });
+    await refund("20.000001", "2026-10-25T00:00:00Z");
+    // A refund that failed, and one made in November, which is November's.
+    await refund("-5", "2026-10-26T00:00:00Z");
+    await refund("7", "2026-11-02T00:00:00Z");
+    const { rows } = revenueReport(
+      await getRevenueInputs(db, t.scope, OCTOBER),
+    );
+    expect(rows[0]).toMatchObject({
+      revenueMicros: 99_000_000n,
+      collectedMicros: 83_999_999n,
+      outstandingMicros: 15_000_001n,
+    });
+  });
+
   it("is empty for a month with nothing billed or used", async () => {
     const t = await setup();
     expect(await getRevenueInputs(db, t.scope, OCTOBER)).toEqual([]);

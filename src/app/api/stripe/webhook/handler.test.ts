@@ -88,3 +88,69 @@ describe("POST /api/stripe/webhook", () => {
     expect(record).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/stripe/webhook, for a refund", () => {
+  const refundBody = (livemode: boolean) =>
+    JSON.stringify({
+      id: "evt_r",
+      type: "refund.created",
+      livemode,
+      created: T,
+      data: { object: { id: "re_1", object: "refund" } },
+    });
+  const lookup = {
+    id: "re_1",
+    status: "succeeded" as const,
+    amountCents: 2000n,
+    currency: "usd",
+    stripeInvoiceIds: ["in_1"],
+  };
+
+  function refundSetup(lookupRefund: () => Promise<unknown>) {
+    const record = vi
+      .fn()
+      .mockResolvedValue({ outcome: "recorded", refund: "posted" });
+    const handler = createStripeWebhookHandler({
+      secret: () => SECRET,
+      record,
+      lookupRefund: vi.fn(lookupRefund) as never,
+      now: () => NOW,
+    });
+    return { handler, record };
+  }
+
+  it("reads the refund back from Stripe and records it with the event", async () => {
+    const { handler, record } = refundSetup(async () => lookup);
+    const response = await handler(signed(refundBody(true)));
+    expect(response.status).toBe(200);
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "evt_r", type: "refund.created" }),
+      null,
+      lookup,
+    );
+  });
+
+  it("answers 500 and records nothing when Stripe can't be reached, so Stripe retries", async () => {
+    const { handler, record } = refundSetup(async () => {
+      throw new Error("Couldn't reach Stripe");
+    });
+    const response = await handler(signed(refundBody(true)));
+    expect(response.status).toBe(500);
+    expect((await response.json()).error.code).toBe("stripe_unavailable");
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("doesn't look up a test-mode refund", async () => {
+    const lookupRefund = vi.fn();
+    const record = vi.fn().mockResolvedValue({ outcome: "ignored" });
+    const handler = createStripeWebhookHandler({
+      secret: () => SECRET,
+      record,
+      lookupRefund,
+      now: () => NOW,
+    });
+    expect((await handler(signed(refundBody(false)))).status).toBe(200);
+    expect(lookupRefund).not.toHaveBeenCalled();
+    expect(record.mock.calls[0][2]).toBeNull();
+  });
+});

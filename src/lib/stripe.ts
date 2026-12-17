@@ -99,6 +99,98 @@ export interface StripeClient {
     params: Record<string, unknown>,
     idempotencyKey: string,
   ): Promise<T>;
+  /** GETs from the API, as the given API version. */
+  get(
+    path: string,
+    query: Record<string, unknown>,
+    apiVersion: string,
+  ): Promise<Record<string, unknown>>;
+}
+
+/**
+ * The API version refunds are read with. Pinned, as Stripe advises, since
+ * the account's default may predate invoice payments: from this version
+ * on, a payment's invoice is found through `/v1/invoice_payments`.
+ */
+export const REFUND_API_VERSION = "2025-03-31.basil";
+
+/** A refund as Stripe has it now, with the invoices its payment paid. */
+export interface RefundLookup {
+  id: string;
+  status: "pending" | "requires_action" | "succeeded" | "failed" | "canceled";
+  /** In the currency's smallest unit. */
+  amountCents: bigint;
+  currency: string;
+  stripeInvoiceIds: string[];
+}
+
+const REFUND_STATUSES: ReadonlySet<string> = new Set([
+  "pending",
+  "requires_action",
+  "succeeded",
+  "failed",
+  "canceled",
+]);
+
+/**
+ * Reads a refund's current state and the invoices its payment paid. Read
+ * back rather than taken from the event, since events can arrive late,
+ * twice or out of order. Throws when Stripe can't be reached, refuses, or
+ * answers in a shape it shouldn't.
+ */
+export async function lookupRefund(
+  client: StripeClient,
+  refundId: string,
+): Promise<RefundLookup> {
+  const refund = await client.get(
+    `/refunds/${encodeURIComponent(refundId)}`,
+    {},
+    REFUND_API_VERSION,
+  );
+  const { id, amount, currency, status } = refund;
+  const paymentIntent = refund.payment_intent;
+  if (
+    typeof id !== "string" ||
+    typeof amount !== "number" ||
+    !Number.isSafeInteger(amount) ||
+    amount < 0 ||
+    typeof currency !== "string" ||
+    typeof status !== "string" ||
+    !REFUND_STATUSES.has(status)
+  ) {
+    throw new StripeError(
+      `Stripe sent an unexpected refund ${refundId}`,
+      null,
+      null,
+    );
+  }
+  const stripeInvoiceIds: string[] = [];
+  if (typeof paymentIntent === "string") {
+    const payments = await client.get(
+      "/invoice_payments",
+      {
+        payment: { type: "payment_intent", payment_intent: paymentIntent },
+        limit: 10,
+      },
+      REFUND_API_VERSION,
+    );
+    const data = Array.isArray(payments.data) ? payments.data : [];
+    for (const payment of data as Array<{ invoice?: unknown }>) {
+      if (
+        typeof payment.invoice === "string" &&
+        !stripeInvoiceIds.includes(payment.invoice)
+      ) {
+        stripeInvoiceIds.push(payment.invoice);
+      }
+    }
+  }
+  return {
+    id,
+    status: status as RefundLookup["status"],
+    amountCents: BigInt(amount),
+    currency,
+    stripeInvoiceIds,
+  };
 }
 
 export function createStripeClient(
@@ -107,6 +199,42 @@ export function createStripeClient(
 ): StripeClient {
   return {
     mode: config.mode,
+    async get(path, query, apiVersion) {
+      const search = formEncode(query);
+      let response: Response;
+      try {
+        response = await fetchImpl(
+          `${API}${path}${search ? `?${search}` : ""}`,
+          {
+            method: "GET",
+            headers: {
+              authorization: `Bearer ${config.secretKey}`,
+              "stripe-version": apiVersion,
+            },
+            signal: AbortSignal.timeout(20_000),
+          },
+        );
+      } catch (error) {
+        throw new StripeError(
+          `Couldn't reach Stripe: ${error instanceof Error ? error.message : String(error)}`,
+          null,
+          null,
+        );
+      }
+      const body = (await response.json().catch(() => null)) as
+        | (Record<string, unknown> & {
+            error?: { message?: string; code?: string };
+          })
+        | null;
+      if (!response.ok || !body) {
+        throw new StripeError(
+          `Stripe refused ${path}: ${body?.error?.message ?? `HTTP ${response.status}`}`,
+          response.status,
+          body?.error?.code ?? null,
+        );
+      }
+      return body;
+    },
     async post<T extends { id: string }>(
       path: string,
       params: Record<string, unknown>,
