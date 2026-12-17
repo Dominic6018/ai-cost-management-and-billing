@@ -65,6 +65,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "circuit.reset": "Reset circuit breaker",
   "billing.usage_trued_up": "Billed late usage",
   "organization.alert_recipients_changed": "Changed alert recipients",
+  "billing.stripe_refunded": "Refunded in Stripe",
 };
 
 const PROJECT_FIELDS = [

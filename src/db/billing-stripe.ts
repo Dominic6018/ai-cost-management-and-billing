@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, notInArray, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import type { AuditEntry } from "@/lib/audit";
@@ -146,8 +146,9 @@ export async function invoiceOpenEntries<
           and(
             eq(billingLedgerEntries.organizationId, customer.organizationId),
             eq(billingLedgerEntries.customerId, customer.id),
-            // A payment settles an invoice; it's never billed itself.
-            ne(billingLedgerEntries.kind, "payment"),
+            // Payments settle invoices and Stripe made the refunds: billing
+            // either would count it twice.
+            notInArray(billingLedgerEntries.kind, ["payment", "refund"]),
             sql`not exists (select 1 from ${billingStripeInvoiceItems} where ${billingStripeInvoiceItems.ledgerEntryId} = ${billingLedgerEntries.id} and ${billingStripeInvoiceItems.mode} = ${client.mode})`,
           ),
         )
@@ -286,7 +287,7 @@ export async function customersWithOpenEntries(
     .where(
       and(
         eq(billingCustomers.organizationId, scope.organizationId),
-        ne(billingLedgerEntries.kind, "payment"),
+        notInArray(billingLedgerEntries.kind, ["payment", "refund"]),
         sql`not exists (select 1 from ${billingStripeInvoiceItems} where ${billingStripeInvoiceItems.ledgerEntryId} = ${billingLedgerEntries.id} and ${billingStripeInvoiceItems.mode} = ${mode})`,
       ),
     )

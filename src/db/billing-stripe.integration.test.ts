@@ -69,6 +69,9 @@ function fakeStripe(mode: "test" | "live" = "test") {
   } = {
     mode,
     calls,
+    async get() {
+      throw new Error("Invoicing doesn't read from Stripe");
+    },
     failOnce(rule) {
       failOn = rule;
     },
@@ -340,6 +343,31 @@ describe("invoicing the ledger in Stripe", () => {
       [0n, true],
       [300n, false],
     ]);
+  });
+
+  it("never invoices a refund from Stripe, or its undoing", async () => {
+    const t = await setup();
+    const stripe = fakeStripe();
+    await t.entry(30_000_000n, "Charges");
+    // Money Stripe gave back, and a refund that later failed: neither is
+    // something to bill the customer for.
+    for (const [amountUsd, entryKey] of [
+      ["20.000000", "stripe:refund:re_1"],
+      ["-20.000000", "stripe:refund:re_1:failed"],
+    ]) {
+      await db.insert(billingLedgerEntries).values({
+        organizationId: t.organization.id,
+        customerId: t.customer.id,
+        kind: "refund",
+        amountUsd,
+        description: "Refunded in Stripe",
+        entryKey,
+        createdBy: "Stripe webhook",
+      });
+    }
+    expect(
+      await invoiceOpenEntries(db, t.actor, stripe, t.customer),
+    ).toMatchObject({ ok: true, entries: 1, invoice: { amountCents: 3000n } });
   });
 
   it("keeps test and live invoicing apart", async () => {

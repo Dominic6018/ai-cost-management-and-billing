@@ -91,6 +91,27 @@ export async function getRevenueInputs(
       ),
     )
     .groupBy(billingCustomers.externalId);
+  // Money Stripe gave back that month comes off what was collected, not
+  // off revenue: the work was still billed.
+  const refunded = await db
+    .select({
+      customerId: billingCustomers.externalId,
+      refunded: sql<string>`sum(${billingLedgerEntries.amountUsd})::text`,
+    })
+    .from(billingLedgerEntries)
+    .innerJoin(
+      billingCustomers,
+      eq(billingCustomers.id, billingLedgerEntries.customerId),
+    )
+    .where(
+      and(
+        eq(billingLedgerEntries.organizationId, scope.organizationId),
+        eq(billingLedgerEntries.kind, "refund"),
+        gte(billingLedgerEntries.createdAt, from),
+        lt(billingLedgerEntries.createdAt, to),
+      ),
+    )
+    .groupBy(billingCustomers.externalId);
   const used = await db
     .select({
       customerId: usageEvents.customerId,
@@ -141,6 +162,9 @@ export async function getRevenueInputs(
   }
   for (const c of collected) {
     entry(c.customerId).collectedMicros = parseSignedDecimal(c.collected);
+  }
+  for (const r of refunded) {
+    entry(r.customerId).collectedMicros -= parseSignedDecimal(r.refunded);
   }
   for (const u of used) {
     const row = entry(u.customerId);

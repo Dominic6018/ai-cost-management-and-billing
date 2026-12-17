@@ -26,6 +26,7 @@ export const ENTRY_KIND_LABELS: Record<BillingEntryKind, string> = {
   usage_true_up: "Usage adjustment",
   credit_applied: "Credit applied",
   payment: "Payment",
+  refund: "Refund",
 };
 
 /** One message for every unusable link. */

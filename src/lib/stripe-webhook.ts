@@ -80,8 +80,21 @@ export interface InvoiceEvent extends StripeEvent {
   currency: string | null;
 }
 
+/** The refund events the tracker reads the refund back for. */
+export const REFUND_EVENTS: ReadonlySet<string> = new Set([
+  "refund.created",
+  "refund.updated",
+  "refund.failed",
+]);
+
 export type ParsedEvent =
-  | { ok: true; event: StripeEvent; invoice: InvoiceEvent | null }
+  | {
+      ok: true;
+      event: StripeEvent;
+      invoice: InvoiceEvent | null;
+      /** For a refund event, the refund to read back from Stripe. */
+      refundId?: string;
+    }
   | { ok: false };
 
 /**
@@ -119,6 +132,9 @@ export function parseStripeEvent(body: string): ParsedEvent {
   };
   const status = STATUS_BY_EVENT[e.type];
   const object = e.data?.object;
+  if (REFUND_EVENTS.has(e.type) && typeof object?.id === "string") {
+    return { ok: true, event, invoice: null, refundId: object.id };
+  }
   if (!status || typeof object?.id !== "string") {
     return { ok: true, event, invoice: null };
   }

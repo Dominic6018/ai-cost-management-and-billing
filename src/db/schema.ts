@@ -855,6 +855,7 @@ export const AUDIT_ACTIONS = [
   "circuit.reset",
   "billing.usage_trued_up",
   "organization.alert_recipients_changed",
+  "billing.stripe_refunded",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -892,7 +893,7 @@ export const auditLog = pgTable(
     ),
     check(
       "audit_log_action_valid",
-      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset', 'billing.usage_trued_up', 'organization.alert_recipients_changed')`,
+      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset', 'billing.usage_trued_up', 'organization.alert_recipients_changed', 'billing.stripe_refunded')`,
     ),
   ],
 );
@@ -1574,6 +1575,9 @@ export const BILLING_ENTRY_KINDS = [
   "usage_true_up",
   "credit_applied",
   "payment",
+  // Money Stripe gave back on a paid invoice; negative when the refund
+  // failed after it was recorded.
+  "refund",
 ] as const;
 export type BillingEntryKind = (typeof BILLING_ENTRY_KINDS)[number];
 
@@ -1640,7 +1644,7 @@ export const billingLedgerEntries = pgTable(
     ),
     check(
       "billing_ledger_entries_kind_valid",
-      sql`${t.kind} in ('adjustment', 'reversal', 'plan_fee', 'usage_charge', 'usage_true_up', 'credit_applied', 'payment')`,
+      sql`${t.kind} in ('adjustment', 'reversal', 'plan_fee', 'usage_charge', 'usage_true_up', 'credit_applied', 'payment', 'refund')`,
     ),
     check(
       "billing_ledger_entries_charge_valid",
