@@ -47,12 +47,20 @@ export const breakerFormSchema = z
     breakerMaxWindowRequests: optionalCount,
     breakerMaxStepUsd: optionalUsd,
     breakerCooldownSeconds: seconds("Cooldown"),
+    breakerCustomerMaxWindowSpendUsd: optionalUsd,
+    breakerCustomerMaxWindowRequests: optionalCount,
+    breakerProjectMaxWindowSpendUsd: optionalUsd,
+    breakerProjectMaxWindowRequests: optionalCount,
   })
   .superRefine((values, ctx) => {
     const limits = [
       values.breakerMaxWindowSpendUsd,
       values.breakerMaxWindowRequests,
       values.breakerMaxStepUsd,
+      values.breakerCustomerMaxWindowSpendUsd,
+      values.breakerCustomerMaxWindowRequests,
+      values.breakerProjectMaxWindowSpendUsd,
+      values.breakerProjectMaxWindowRequests,
     ];
     if (values.breakerMode !== "off" && limits.every((v) => v === null)) {
       ctx.addIssue({
@@ -72,6 +80,10 @@ export const BREAKER_FIELDS = [
   "breakerMaxWindowRequests",
   "breakerMaxStepUsd",
   "breakerCooldownSeconds",
+  "breakerCustomerMaxWindowSpendUsd",
+  "breakerCustomerMaxWindowRequests",
+  "breakerProjectMaxWindowSpendUsd",
+  "breakerProjectMaxWindowRequests",
 ] as const;
 
 export type BreakerField = (typeof BREAKER_FIELDS)[number];
@@ -117,6 +129,10 @@ export function breakerFormValues(project: {
   breakerMaxWindowRequests: number | null;
   breakerMaxStepUsd: string | null;
   breakerCooldownSeconds: number;
+  breakerCustomerMaxWindowSpendUsd: string | null;
+  breakerCustomerMaxWindowRequests: number | null;
+  breakerProjectMaxWindowSpendUsd: string | null;
+  breakerProjectMaxWindowRequests: number | null;
 }): Record<BreakerField, string> {
   return {
     breakerMode: project.breakerMode,
@@ -126,5 +142,13 @@ export function breakerFormValues(project: {
       project.breakerMaxWindowRequests?.toString() ?? "",
     breakerMaxStepUsd: project.breakerMaxStepUsd ?? "",
     breakerCooldownSeconds: String(project.breakerCooldownSeconds),
+    breakerCustomerMaxWindowSpendUsd:
+      project.breakerCustomerMaxWindowSpendUsd ?? "",
+    breakerCustomerMaxWindowRequests:
+      project.breakerCustomerMaxWindowRequests?.toString() ?? "",
+    breakerProjectMaxWindowSpendUsd:
+      project.breakerProjectMaxWindowSpendUsd ?? "",
+    breakerProjectMaxWindowRequests:
+      project.breakerProjectMaxWindowRequests?.toString() ?? "",
   };
 }
