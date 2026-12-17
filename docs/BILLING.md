@@ -97,7 +97,7 @@ npm run billing -- stripe-invoice                    # every customer with entri
 npm run billing -- stripe-invoice --customer cus_42
 ```
 
-Each run creates a **draft** invoice in Stripe, in USD, for the customer's ledger entries that haven't been on one: plan fees, usage charges, adjustments, reversals and applied credit, one item each. You review and send it from the Stripe dashboard; nothing is sent or charged automatically. The customer is created in Stripe the first time, with their name, email and customer ID.
+Each run creates a **draft** invoice in Stripe, in USD, for the customer's ledger entries that haven't been on one: plan fees, usage charges, adjustments, reversals and applied credit, one item each. Payments received through Stripe are never invoiced: they settle the invoice they paid. You review and send it from the Stripe dashboard; nothing is sent or charged automatically. The customer is created in Stripe the first time, with their name, email and customer ID.
 
 **Each customer needs an email.** Stripe sends invoices by email, and refuses to create one for a customer without an address. Add it with the customer (`customer-add --email billing@acme.com`) or later (`npm run billing -- customer-email --customer cus_42 --email billing@acme.com`). A customer without one is skipped, with a message, before anything reaches Stripe. A changed email is given to Stripe with the next invoice, and every change is in the audit log.
 
