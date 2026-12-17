@@ -108,6 +108,23 @@ export const projects = pgTable(
     breakerCooldownSeconds: integer("breaker_cooldown_seconds")
       .notNull()
       .default(600),
+    // Limits across every run of one customer, and across the whole
+    // project, checked on top of the request's own scope. Null: none, so
+    // a project without them behaves as it did before they existed.
+    breakerCustomerMaxWindowSpendUsd: numeric(
+      "breaker_customer_max_window_spend_usd",
+      { precision: 12, scale: 2 },
+    ),
+    breakerCustomerMaxWindowRequests: integer(
+      "breaker_customer_max_window_requests",
+    ),
+    breakerProjectMaxWindowSpendUsd: numeric(
+      "breaker_project_max_window_spend_usd",
+      { precision: 12, scale: 2 },
+    ),
+    breakerProjectMaxWindowRequests: integer(
+      "breaker_project_max_window_requests",
+    ),
     ...timestamps,
   },
   (t) => [
@@ -125,6 +142,10 @@ export const projects = pgTable(
     check(
       "projects_breaker_valid",
       sql`${t.breakerMode} in ('off', 'monitor', 'enforce') AND ${t.breakerWindowSeconds} > 0 AND ${t.breakerCooldownSeconds} > 0 AND (${t.breakerMaxWindowSpendUsd} IS NULL OR ${t.breakerMaxWindowSpendUsd} >= 0) AND (${t.breakerMaxWindowRequests} IS NULL OR ${t.breakerMaxWindowRequests} > 0) AND (${t.breakerMaxStepUsd} IS NULL OR ${t.breakerMaxStepUsd} >= 0)`,
+    ),
+    check(
+      "projects_breaker_wider_valid",
+      sql`(${t.breakerCustomerMaxWindowSpendUsd} IS NULL OR ${t.breakerCustomerMaxWindowSpendUsd} >= 0) AND (${t.breakerCustomerMaxWindowRequests} IS NULL OR ${t.breakerCustomerMaxWindowRequests} > 0) AND (${t.breakerProjectMaxWindowSpendUsd} IS NULL OR ${t.breakerProjectMaxWindowSpendUsd} >= 0) AND (${t.breakerProjectMaxWindowRequests} IS NULL OR ${t.breakerProjectMaxWindowRequests} > 0)`,
     ),
     check(
       "projects_run_limits_positive",

@@ -156,9 +156,13 @@ export async function applyCreditAction(): Promise<MonthEndState> {
   return { summary: `Credit applied for ${applied} customer(s).`, rows };
 }
 
-/** Draft Stripe invoices for every ledger entry not yet invoiced. */
+/**
+ * Draft Stripe invoices for every ledger entry not yet invoiced. The key
+ * is the install's own, so only the install's owners may use it: checked
+ * here, before anything about Stripe is read or a client made.
+ */
 export async function createInvoicesAction(): Promise<MonthEndState> {
-  const user = await requirePermission("billing:manage");
+  const user = await requirePermission("stripe:invoice");
   const config = parseStripeConfig();
   if (!config.enabled) return { error: config.reason };
   const client = createStripeClient(config);

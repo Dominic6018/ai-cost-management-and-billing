@@ -4,6 +4,7 @@ import { recordOutcome } from "@/db/outcomes";
 import { hitRateLimit } from "@/db/rate-limits";
 import { RATE_LIMITS, rateLimitKey } from "@/lib/rate-limit";
 import { createOutcomesHandler } from "./handler";
+import { recordKeyRequest } from "@/app/api/key-rate-limit";
 
 export const POST = createOutcomesHandler({
   authenticate: (apiKey) => authenticateApiKey(db, apiKey),
@@ -13,5 +14,6 @@ export const POST = createOutcomesHandler({
       RATE_LIMITS.apiKeyIp,
       rateLimitKey(RATE_LIMITS.apiKeyIp, clientIp),
     ),
+  recordKeyRequest,
   recordOutcome: (outcome) => recordOutcome(db, outcome),
 });

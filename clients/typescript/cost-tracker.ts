@@ -194,6 +194,10 @@ export interface BudgetCheck {
     | "run_steps"
     /** The run is older than the project allows. */
     | "run_duration"
+    /** Reservations only: the project's circuit breaker is open for a scope. */
+    | "circuit_open"
+    /** Reservations only: a probe is out, so the breaker refuses others. */
+    | "circuit_probing"
   >;
   estimatedCostUsd: string;
   /** This UTC month against the project's monthly budget. */
@@ -248,8 +252,26 @@ export interface Reservation {
   expiresAt: string;
 }
 
+/**
+ * The project's spend circuit breaker for a reservation: the scope that
+ * refused it, or else the narrowest scope it was judged in.
+ */
+export interface CircuitCheck {
+  scope: "run" | "customer" | "project";
+  /** The runId or customerId; empty for the project. */
+  key: string;
+  mode: "monitor" | "enforce";
+  state: "closed" | "open" | "half_open";
+  /** Why it tripped, when this request tripped it. */
+  tripped: Array<"window_spend" | "window_requests" | "step_cost">;
+  /** When an open breaker lets a probe through. */
+  retryAt: string | null;
+}
+
 /** The answer to `reserveBudget()`: the check, and the hold if allowed. */
 export interface BudgetReservation extends BudgetCheck {
+  /** Present when the project's circuit breaker is on. */
+  circuit?: CircuitCheck | null;
   /** Null when denied: nothing is held. */
   reservation: Reservation | null;
   /** True when this reservationId was already used. */

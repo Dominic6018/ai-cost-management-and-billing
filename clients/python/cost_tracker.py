@@ -32,6 +32,7 @@ __all__ = [
     "BudgetCap",
     "BudgetCheck",
     "BudgetReservation",
+    "CircuitCheck",
     "CostTracker",
     "CostTrackerError",
     "DeliveryStats",
@@ -220,13 +221,32 @@ class CustomerBudget(BudgetCap):
 
 
 @dataclass(frozen=True)
+class CircuitCheck:
+    """The project's spend circuit breaker for a reservation: the scope that
+    refused it, or else the narrowest scope it was judged in."""
+
+    #: "run", "customer" or "project".
+    scope: str
+    #: The run or customer ID; empty for the project.
+    key: str
+    #: "monitor" or "enforce".
+    mode: str
+    #: "closed", "open" or "half_open".
+    state: str
+    #: Why it tripped, when this request tripped it.
+    tripped: Tuple[str, ...]
+    #: When an open breaker lets a probe through.
+    retry_at: Optional[str]
+
+
+@dataclass(frozen=True)
 class BudgetCheck:
     """The answer to ``check_budget()``."""
 
     allowed: bool
     #: Why it was denied ("monthly_budget", "run_budget", "customer_limit",
-    #: or for a run's limits "run_stopped", "run_steps", "run_duration");
-    #: empty when allowed.
+    #: for a run's limits "run_stopped", "run_steps", "run_duration", or on
+    #: reservations "circuit_open", "circuit_probing"); empty when allowed.
     reasons: Tuple[str, ...]
     estimated_cost_usd: str
     #: This UTC month against the project's monthly budget.
@@ -235,6 +255,8 @@ class BudgetCheck:
     run: Optional[RunBudget]
     #: The customer against their plan's limit; None without a customer ID.
     customer: Optional[CustomerBudget] = None
+    #: On reservations when the project's circuit breaker is on; else None.
+    circuit: Optional[CircuitCheck] = None
 
 
 def _cap_fields(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -262,6 +284,19 @@ def _budget_check(data: Dict[str, Any]) -> BudgetCheck:
             if customer_data
             else None
         )
+        circuit_data = data.get("circuit")
+        circuit = (
+            CircuitCheck(
+                scope=circuit_data["scope"],
+                key=circuit_data["key"],
+                mode=circuit_data["mode"],
+                state=circuit_data["state"],
+                tripped=tuple(circuit_data["tripped"]),
+                retry_at=circuit_data.get("retryAt"),
+            )
+            if circuit_data
+            else None
+        )
         allowed = data["allowed"]
         if not isinstance(allowed, bool):
             raise TypeError("allowed")
@@ -272,6 +307,7 @@ def _budget_check(data: Dict[str, Any]) -> BudgetCheck:
             month=month,
             run=run,
             customer=customer,
+            circuit=circuit,
         )
     except (KeyError, TypeError) as error:
         raise CostTrackerError("Unexpected response") from error

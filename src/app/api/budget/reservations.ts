@@ -21,6 +21,12 @@ export interface ReservationHandlerDeps extends ApiKeyDeps {
     reservationId: string,
     now: Date,
   ) => Promise<BudgetReservation | undefined>;
+  /**
+   * Called when a reservation opened a circuit breaker, after its
+   * transaction committed, to send the alert without making the caller
+   * wait for it.
+   */
+  onBreakerOpened?: () => void;
 }
 
 /** A reservation as the API shows it; amounts are exact decimal strings. */
@@ -87,6 +93,14 @@ export function createReserveHandler(deps: ReservationHandlerDeps) {
             "reservation_conflict",
             "This reservationId was already used for a different amount or run",
           );
+    }
+    if (result.breakerOpened) {
+      // Only scheduled here: a slow or failing alert can't change the answer.
+      try {
+        deps.onBreakerOpened?.();
+      } catch (error) {
+        console.error("Couldn't schedule the circuit breaker alert", error);
+      }
     }
     // A denial is an answer, not an error, as for the budget check.
     return Response.json(

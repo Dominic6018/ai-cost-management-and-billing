@@ -20,6 +20,11 @@ export interface MonthlyChargesSummary {
   /** Customers held back because some of the month's usage has no price. */
   heldForUnpricedUsage: number;
   creditApplied: number;
+  /**
+   * Customers whose charge or credit failed with an error. The run goes
+   * on with the others; the next run tries them again.
+   */
+  failed: Array<{ organizationId: string; customerId: string; error: string }>;
 }
 
 /**
@@ -28,6 +33,8 @@ export interface MonthlyChargesSummary {
  * organization. Safe to run every day: a month is charged once per
  * customer, so later runs only charge those held back before, once their
  * usage is priced, and bill usage recorded since a month was charged.
+ * A customer whose charge fails is reported in `failed` and logged, and
+ * the others are still charged.
  */
 export async function runMonthlyCharges<
   TQueryResult extends PgQueryResultHKT,
@@ -48,6 +55,7 @@ export async function runMonthlyCharges<
     trueUps: 0,
     heldForUnpricedUsage: 0,
     creditApplied: 0,
+    failed: [],
   };
   const orgs = await db
     .select({ id: organizations.id })
@@ -64,16 +72,32 @@ export async function runMonthlyCharges<
       { organizationId: id },
       month,
     )) {
-      const result = await chargeMonth(db, actor, customer, month, now);
-      if (!result.ok) {
-        if (result.error === "unpriced_usage") summary.heldForUnpricedUsage++;
-        continue;
+      try {
+        const result = await chargeMonth(db, actor, customer, month, now);
+        if (!result.ok) {
+          if (result.error === "unpriced_usage") {
+            summary.heldForUnpricedUsage++;
+          }
+          continue;
+        }
+        if (result.trueUp) summary.trueUps++;
+        else if (result.posted) summary.charged++;
+        else summary.alreadyCharged++;
+        const credit = await applyCredits(db, actor, customer, now);
+        if (credit.appliedMicros > 0n) summary.creditApplied++;
+      } catch (error) {
+        // Each charge and credit is its own transaction, so a failure
+        // leaves nothing half-done; the next run retries it.
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(
+          `Monthly charge failed for customer ${customer.externalId} in organization ${id}: ${message}`,
+        );
+        summary.failed.push({
+          organizationId: id,
+          customerId: customer.externalId,
+          error: message,
+        });
       }
-      if (result.trueUp) summary.trueUps++;
-      else if (result.posted) summary.charged++;
-      else summary.alreadyCharged++;
-      const credit = await applyCredits(db, actor, customer, now);
-      if (credit.appliedMicros > 0n) summary.creditApplied++;
     }
   }
   return summary;

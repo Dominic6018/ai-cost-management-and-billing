@@ -13,6 +13,7 @@ from cost_tracker import (
     BudgetCheck,
     CustomerBudget,
     BudgetReservation,
+    CircuitCheck,
     CostTracker,
     CostTrackerError,
     DeliveryStats,
@@ -783,6 +784,27 @@ class ReserveBudgetTest(unittest.TestCase):
         self.assertFalse(result.allowed)
         self.assertIsNone(result.reservation)
         self.assertEqual(result.check.reasons, ("monthly_budget",))
+
+    def test_returns_the_circuit_breaker_that_refused_it(self):
+        status, body = reserved(hold=None, allowed=False)
+        data = json.loads(body)
+        data["reasons"] = ["circuit_open"]
+        data["circuit"] = {
+            "scope": "customer",
+            "key": "cus_1",
+            "mode": "enforce",
+            "state": "open",
+            "tripped": ["window_requests"],
+            "retryAt": "2026-11-14T12:10:00.000Z",
+        }
+        tracker, _, _ = make((status, json.dumps(data).encode()))
+        result = tracker.reserve_budget("0.10", reservation_id="s")
+        self.assertEqual(result.check.reasons, ("circuit_open",))
+        self.assertEqual(
+            result.check.circuit,
+            CircuitCheck("customer", "cus_1", "enforce", "open", ("window_requests",), "2026-11-14T12:10:00.000Z"),
+        )
+        self.assertIsNone(make(reserved())[0].reserve_budget("0.10", reservation_id="t").check.circuit)
 
     def test_retries_since_the_id_makes_it_safe(self):
         tracker, transport, _ = make(failed(503, "unavailable"), reserved())
