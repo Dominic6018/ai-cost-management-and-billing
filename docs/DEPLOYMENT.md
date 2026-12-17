@@ -74,6 +74,8 @@ costs.example.com {
 
 Compose publishes port 3000 on `127.0.0.1` only, so it isn't reachable from the network without the proxy. Rate limits for sign-in and API keys are kept per client IP, read from the last `X-Forwarded-For` entry. Caddy and nginx (with `$proxy_add_x_forwarded_for`) set it correctly. A client reaching the app directly could send its own header and dodge the per-IP limits.
 
+The app sets its own security headers (`next.config.ts`), so the proxy doesn't need to: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a `Referrer-Policy` that sends no `Referer` at all from invitation, password-reset and portal links, a `Permissions-Policy`, and a `Content-Security-Policy-Report-Only` that logs in the browser console what an enforced policy would block. HTTPS-only (`Strict-Transport-Security`) is left to the proxy or host, which knows whether every subdomain serves HTTPS.
+
 ### Upgrades and backups
 
 ```bash
