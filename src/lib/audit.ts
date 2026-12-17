@@ -80,6 +80,10 @@ const PROJECT_FIELDS = [
   "breakerMaxWindowRequests",
   "breakerMaxStepUsd",
   "breakerCooldownSeconds",
+  "breakerCustomerMaxWindowSpendUsd",
+  "breakerCustomerMaxWindowRequests",
+  "breakerProjectMaxWindowSpendUsd",
+  "breakerProjectMaxWindowRequests",
 ] as const satisfies ReadonlyArray<keyof Project>;
 
 export function projectCreatedEntry(project: Project): AuditEntry {

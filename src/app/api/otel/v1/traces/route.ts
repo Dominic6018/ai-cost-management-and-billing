@@ -4,6 +4,7 @@ import { hitRateLimit } from "@/db/rate-limits";
 import { countIngestion, recordAndCount } from "@/db/ingestion-health";
 import { RATE_LIMITS, rateLimitKey } from "@/lib/rate-limit";
 import { createOtlpTracesHandler } from "./handler";
+import { recordKeyRequest } from "@/app/api/key-rate-limit";
 
 export const POST = createOtlpTracesHandler({
   authenticate: (apiKey) => authenticateApiKey(db, apiKey),
@@ -13,6 +14,7 @@ export const POST = createOtlpTracesHandler({
       RATE_LIMITS.apiKeyIp,
       rateLimitKey(RATE_LIMITS.apiKeyIp, clientIp),
     ),
+  recordKeyRequest,
   recordUsage: (usage) => recordAndCount(db, usage),
   countInvalid: (projectId, n) => countIngestion(db, projectId, "invalid", n),
 });

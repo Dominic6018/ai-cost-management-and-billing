@@ -77,28 +77,30 @@ To run the whole stack in Docker instead, see the [quick start](#quick-start-wit
 
 ## Scripts
 
-| Script                     | Purpose                                                               |
-| -------------------------- | --------------------------------------------------------------------- |
-| `npm run dev`              | Start the dev server                                                  |
-| `npm run build`            | Production build                                                      |
-| `npm run lint`             | ESLint                                                                |
-| `npm run typecheck`        | TypeScript type check                                                 |
-| `npm test`                 | Run unit tests once                                                   |
-| `npm run test:integration` | Run database integration tests (needs a migrated `DATABASE_URL`)      |
-| `npm run format:check`     | Prettier check (`npm run format` to fix)                              |
-| `npm run db:generate`      | Generate a migration from `src/db/schema.ts`                          |
-| `npm run db:migrate`       | Apply pending migrations                                              |
-| `npm run db:seed`          | Add sample data and model prices (safe to re-run; not for production) |
-| `npm run db:demo`          | Load demo projects and 90 days of usage (`-- --remove` deletes them)  |
-| `npm run db:demo-billing`  | Bill a demo month in its own organization (docs/BILLING.md)           |
-| `npm run api-key`          | Create or revoke ingestion API keys (see Recording usage)             |
-| `npm run user`             | Create, list and reset dashboard accounts (see Dashboard)             |
-| `npm run org`              | Create and list organizations (see Dashboard)                         |
-| `npm run billing`          | Billing customers, plans, adjustments and reversals (docs/BILLING.md) |
-| `npm run reprice`          | Price usage that was stored without a price (see Recording usage)     |
-| `npm run reconcile`        | Compare recorded costs with a provider's bill (see below)             |
-| `npm run budget-alerts`    | Send budget notifications to a webhook, Slack or email (see below)    |
-| `npm run db:studio`        | Open Drizzle Studio                                                   |
+| Script                       | Purpose                                                               |
+| ---------------------------- | --------------------------------------------------------------------- |
+| `npm run dev`                | Start the dev server                                                  |
+| `npm run build`              | Production build                                                      |
+| `npm run lint`               | ESLint                                                                |
+| `npm run typecheck`          | TypeScript type check                                                 |
+| `npm test`                   | Run unit tests once                                                   |
+| `npm run test:integration`   | Run database integration tests (needs a migrated `DATABASE_URL`)      |
+| `npm run format:check`       | Prettier check (`npm run format` to fix)                              |
+| `npm run db:generate`        | Generate a migration from `src/db/schema.ts`                          |
+| `npm run db:migrate`         | Apply pending migrations                                              |
+| `npm run db:seed`            | Add sample data and model prices (safe to re-run; not for production) |
+| `npm run db:demo`            | Load demo projects and 90 days of usage (`-- --remove` deletes them)  |
+| `npm run db:demo-billing`    | Bill a demo month in its own organization (docs/BILLING.md)           |
+| `npm run api-key`            | Create or revoke ingestion API keys (see Recording usage)             |
+| `npm run user`               | Create, list and reset dashboard accounts (see Dashboard)             |
+| `npm run org`                | Create and list organizations (see Dashboard)                         |
+| `npm run billing`            | Billing customers, plans, adjustments and reversals (docs/BILLING.md) |
+| `npm run reprice`            | Price usage that was stored without a price (see Recording usage)     |
+| `npm run rollup:check`       | Check that the monthly spend rollups equal the usage events           |
+| `npm run bench:reservations` | Time reservations on a local database (see Reserving budget)          |
+| `npm run reconcile`          | Compare recorded costs with a provider's bill (see below)             |
+| `npm run budget-alerts`      | Send budget notifications to a webhook, Slack or email (see below)    |
+| `npm run db:studio`          | Open Drizzle Studio                                                   |
 
 ## Project structure
 
@@ -304,7 +306,7 @@ npm run user -- set-org --email someone@example.com --org acme   # move an accou
 npm run org -- list                                              # with account and project counts
 ```
 
-Prices are shared by the whole install, so only the install's owners, the admins of the default organization, can change them. Admins of other organizations can read prices but not who added them. Scheduled budget notifications cover every organization and go to the install's one set of destinations. Project slugs are unique within an organization, so two organizations can each have a `web-app`; when they do, `npm run api-key -- create` needs `--org <slug>` to know which. Changes made from the command line to an account or API key are logged in that account's or project's organization.
+Prices are shared by the whole install, so only the install's owners, the admins of the default organization, can change them. The same goes for drafting invoices in the install's Stripe account from `/month-end`. Admins of other organizations can read prices but not who added them. Scheduled budget notifications cover every organization and go to the install's one set of destinations. Project slugs are unique within an organization, so two organizations can each have a `web-app`; when they do, `npm run api-key -- create` needs `--org <slug>` to know which. Changes made from the command line to an account or API key are logged in that account's or project's organization.
 
 ### Why spend changed
 
@@ -354,7 +356,7 @@ Tokens are repriced by kind at each model's standard rates, without long-prompt 
 
 ### Month end
 
-`/month-end` runs a month's billing in three steps, for admins: **charge** a finished month (last month or the two before) to every customer on a plan that month, then apply their credit; **apply prepaid credit** for everyone who owes something; and **draft invoices in Stripe** for every entry not yet on one. Each shows what it did for every customer, and each is safe to run again: a month is charged once per customer, usage recorded after it was charged is billed once as a true-up, and an entry goes on one invoice. Charged months whose usage grew since are listed above the steps. A customer with unpriced usage is held back rather than billed short. The Stripe step needs `STRIPE_SECRET_KEY` in the app's environment; without it, the page says how to set it up. Everyone can read the page; only admins see the buttons.
+`/month-end` runs a month's billing in three steps, for admins: **charge** a finished month (last month or the two before) to every customer on a plan that month, then apply their credit; **apply prepaid credit** for everyone who owes something; and **draft invoices in Stripe** for every entry not yet on one. Each shows what it did for every customer, and each is safe to run again: a month is charged once per customer, usage recorded after it was charged is billed once as a true-up, and an entry goes on one invoice. Charged months whose usage grew since are listed above the steps. A customer with unpriced usage is held back rather than billed short. The Stripe step uses the installation's own Stripe account, so only admins of the default organization can run it; other organizations see why instead. It needs `STRIPE_SECRET_KEY` in the app's environment; without it, the page says how to set it up. Everyone can read the page; only admins see the buttons.
 
 ### Plans
 
@@ -484,17 +486,17 @@ Cached and cache-write tokens are part of `inputTokens`, so together they can't 
 
 **Retries are safe when you send `requestId`** (the provider's request ID, such as OpenAI's `x-request-id`). Repeating a request returns the original event with status 200 instead of storing it twice. The stored cost is kept, even if prices have changed since. The retry must come from the same project and have the same `model`, token counts and units. `occurredAt`, `metadata` and attribution aren't compared. Otherwise it gets a 409. Events without a `requestId` are always stored.
 
-| Status | `error.code`          | Meaning                                                                                 |
-| ------ | --------------------- | --------------------------------------------------------------------------------------- |
-| 201    |                       | Stored; the body is `{ "event": { ..., "costUsd": "0.006000" }, "replayed": false }`    |
-| 200    |                       | Retry of a stored request; returns the original event with `"replayed": true`           |
-| 400    | `invalid_json`        | Body isn't valid JSON                                                                   |
-| 400    | `invalid_payload`     | Validation failed; see `error.fieldErrors`                                              |
-| 401    | `unauthorized`        | Missing, malformed, unknown or revoked API key                                          |
-| 404    | `project_not_found`   | The key's project no longer exists                                                      |
-| 409    | `request_id_conflict` | This `provider` and `requestId` were already used in this project for different usage   |
-| 413    | `payload_too_large`   | Body is over 64 KB                                                                      |
-| 429    | `rate_limited`        | Over 30 invalid API keys from this IP in 15 minutes; wait for the `Retry-After` seconds |
+| Status | `error.code`          | Meaning                                                                                                                                                               |
+| ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 201    |                       | Stored; the body is `{ "event": { ..., "costUsd": "0.006000" }, "replayed": false }`                                                                                  |
+| 200    |                       | Retry of a stored request; returns the original event with `"replayed": true`                                                                                         |
+| 400    | `invalid_json`        | Body isn't valid JSON                                                                                                                                                 |
+| 400    | `invalid_payload`     | Validation failed; see `error.fieldErrors`                                                                                                                            |
+| 401    | `unauthorized`        | Missing, malformed, unknown or revoked API key                                                                                                                        |
+| 404    | `project_not_found`   | The key's project no longer exists                                                                                                                                    |
+| 409    | `request_id_conflict` | This `provider` and `requestId` were already used in this project for different usage                                                                                 |
+| 413    | `payload_too_large`   | Body is over 64 KB                                                                                                                                                    |
+| 429    | `rate_limited`        | Over 30 invalid API keys from this IP in 15 minutes, or this key over its requests a minute (`API_KEY_RATE_LIMIT`, default 1,200); wait for the `Retry-After` seconds |
 
 ### Ingestion health
 
@@ -628,6 +630,7 @@ The answer is the budget check's, plus `reservation` (`reservationId`, `amountUs
 - **Holds expire.** `ttlSeconds` (default 600, at most 86400) sets how long a hold lasts; after that it stops counting and shows as `expired`, so a crashed step can't hold budget for ever. Choose a TTL longer than the step can run: a step still running when its hold expires is spending outside the budget. Its usage still settles the hold when it arrives, and the hold can still be released, so nothing is left unresolved.
 - **Problems are listed.** `/ingestion` shows, per project over the last 30 days, holds that lapsed without being settled or released, holds awaiting a price, usage that cost more than its hold (and by how much), and holds ended after they expired.
 - **Safe to retry.** `reservationId` is yours, unique per project: repeating a reservation returns the same hold with `"replayed": true`, and reusing it for a different amount or run is a 409 `reservation_conflict`. A usage retry leaves the hold settled.
+- **Fast at any volume.** The month's spend is read from per-month totals kept with the usage, so a reservation doesn't slow down as the month fills up. `npm run bench:reservations` measures it against a local database (it refuses any other host): add `-- --events 0,100000 --samples 200` to choose the sizes.
 - **What it doesn't do:** it only covers calls that reserve first; it can't stop a provider call made without asking. A step that costs more than its estimate overspends by the difference; that's recorded and shown, not prevented. Between the usage being stored and the hold being settled, both briefly count, which errs on the side of denying.
 
 ### Circuit breaker
@@ -636,16 +639,17 @@ A budget caps a month; a circuit breaker caps a rate. It stops spending that sud
 
 - **Mode:** `off` (the default), `monitor` (records trips and notifies, refuses nothing: start here to see what it would do), or `enforce`.
 - **Limits**, each optional, within a rolling **window** (default 300 seconds): **spend in the window** (recorded usage since the window began, plus every hold that still counts), **reservations in the window**, and **largest step** (the most one reservation may hold). At least one is needed to turn it on.
+- **Across runs**, each optional: spend and reservations in the window **per customer**, across all of one customer's runs, and for the **whole project**. Without them, a caller that names a new `runId` for every step gets a fresh window each time and is never stopped.
 - **Cooldown** (default 600 seconds): how long it stays open.
 
 How it decides, on every [reservation](#reserving-budget):
 
-- **Per scope.** A reservation is judged in the narrowest scope it names: its `runId`, else its `customerId`, else the whole project. One runaway run or customer trips only its own breaker; the others carry on.
-- **Closed → open.** A step that would pass a limit trips it. In enforce mode that step and every later one in the scope are refused with `circuit_open` until the cooldown ends. The answer's `circuit` names the scope, mode, state, what tripped and `retryAt`.
-- **Open → half-open → closed.** After the cooldown, one step at a time is let through as a probe, held to the same limits, so a probe can't spend more than they allow; others get `circuit_probing`. Once a probe has finished (settled or released) and the next step is within the limits, it closes. A step over a limit opens it again for another cooldown.
+- **Per scope.** A reservation is judged in the narrowest scope it names (its `runId`, else its `customerId`, else the whole project) on the limits above. When limits across runs are set, it's also judged in its customer's scope (if it names one) and the project's, on those limits only. The lower limit applies where a scope is both. Each scope has its own breaker, so one runaway run or customer trips only its own and the others carry on. A project without limits across runs behaves exactly as before.
+- **Closed → open.** A step that would pass a limit trips it. In enforce mode that step and every later one in the scope are refused with `circuit_open` until the cooldown ends; a refusal in any scope refuses the step. The answer's `circuit` names the scope that refused it (the narrowest, if several did), or else the narrowest scope it was judged in, with the mode, state, what tripped and `retryAt`.
+- **Open → half-open → closed.** After the cooldown, one step at a time is let through as a probe, held to the same limits, so a probe can't spend more than they allow; others get `circuit_probing`. A probe is only used up by a hold actually made: if another scope or a budget refuses the step, the probe is still there for the next one. Once a probe has finished (settled or released) and the next step is within the limits, it closes. A step over a limit opens it again for another cooldown.
 - **Consistent.** The state is in the database (`circuit_breakers`) and decided under the project's lock, like reservations, so every instance agrees and a restart doesn't close it.
 - **On record.** Openings and automatic closes are in the audit log (actor "circuit breaker") with the activity and limits that did it. `/projects` lists tripped breakers with their evidence, and admins can **Reset** one, for a false positive or once the cause is fixed (audited). A reset starts that breaker's window again from zero: usage, reservations and holds from before it no longer count towards the breaker's limits, so a scope that is still running away gets one more window's allowance before it trips again. Monthly, customer and run budgets still count everything. An automatic close doesn't clear the window.
-- **Notified.** `npm run budget-alerts` (and the Vercel cron) sends each opening once to the [notification](#budget-notifications) destinations. Enforcement doesn't wait for it.
+- **Notified.** Each opening is sent once to the [notification](#budget-notifications) destinations, right after the reservation that opened it has been answered and its transaction committed, so neither the answer nor the project's lock waits for it. If every destination fails, `npm run budget-alerts` (and the Vercel cron) retries it, and also sends an opening that closed again before it went out, if it opened in the last 7 days. Each opening is claimed before sending, so it's never sent twice.
 - **Its limits:** it only sees steps that reserve first; a call made without a reservation isn't stopped. It doesn't cancel a call already running. Provider errors and failing tools aren't counted unless they show up as spend or reservations.
 
 ## Budget notifications
@@ -693,7 +697,7 @@ Run it on a schedule, for example every 15 minutes from cron or a Kubernetes Cro
 The same command sends the overview's two **early warnings** to the same destinations, signed and retried the same way:
 
 - **Forecast over budget** (`spend.forecast_over_budget`): a project that isn't over its monthly budget yet, but whose [month-end forecast](#dashboard) reaches it. Sent once per project, month and destination, and not for a project with fewer than 7 full days of usage history, whose forecast isn't reliable yet. The body has `period` (the month), `spentUsd`, `projectedUsd`, `budgetUsd` and `lastDay`.
-- **Circuit breaker opened** (`circuit.opened`): a project's [circuit breaker](#circuit-breaker) tripped for a run, customer or the whole project. Sent once per opening. The body has `project`, `scope`, `scopeKey`, `mode`, `reasons`, `evidence`, `openedAt` and `retryAt`.
+- **Circuit breaker opened** (`circuit.opened`): a project's [circuit breaker](#circuit-breaker) tripped for a run, customer or the whole project. Sent once per opening. The body has `project`, `scope`, `scopeKey`, `mode`, `state` (`closed` if it closed again before the alert went out), `reasons`, `evidence`, `openedAt` and `retryAt`.
 - **Spending spike** (`spend.spike`): today's spend is at least $1 and 3× the average daily spend of the last 7 full UTC days. Sent once per project, **UTC day** and destination, so a project spiking again tomorrow notifies again. The body has `period` (the day), `todayUsd`, `dailyAverageUsd` and `multiple` (`null` after a week without spend).
 
 Both bodies also carry `type` (the event name, as in the `x-cost-tracker-event` header), `project` and `sentAt`. They're recorded in `spend_signal_notifications`. A spike is noticed when the command next runs, so run it often enough for that to matter.

@@ -3,7 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import type { TablesRelationalConfig } from "drizzle-orm/relations";
 import { microsToDecimal, toMicros } from "@/lib/budget";
 import {
-  breakerScope,
+  breakerChecks,
   decideBreaker,
   type BreakerDecision,
   type BreakerPolicy,
@@ -44,6 +44,10 @@ export function breakerPolicy(
     | "breakerMaxWindowRequests"
     | "breakerMaxStepUsd"
     | "breakerCooldownSeconds"
+    | "breakerCustomerMaxWindowSpendUsd"
+    | "breakerCustomerMaxWindowRequests"
+    | "breakerProjectMaxWindowSpendUsd"
+    | "breakerProjectMaxWindowRequests"
   >,
 ): BreakerPolicy | null {
   if (project.breakerMode === "off") return null;
@@ -55,6 +59,16 @@ export function breakerPolicy(
     maxWindowRequests: project.breakerMaxWindowRequests,
     maxStepMicros: micros(project.breakerMaxStepUsd),
     cooldownSeconds: project.breakerCooldownSeconds,
+    wider: {
+      customer: {
+        maxWindowSpendMicros: micros(project.breakerCustomerMaxWindowSpendUsd),
+        maxWindowRequests: project.breakerCustomerMaxWindowRequests,
+      },
+      project: {
+        maxWindowSpendMicros: micros(project.breakerProjectMaxWindowSpendUsd),
+        maxWindowRequests: project.breakerProjectMaxWindowRequests,
+      },
+    },
   };
 }
 
@@ -143,10 +157,17 @@ export interface BreakerOutcome extends BreakerDecision {
 }
 
 /**
- * Decides the breaker for one reservation and saves what changed, with
- * its audit entry. Call inside the reservation's transaction, after the
- * project's row is locked: that lock is what makes every instance see
- * and change the same state.
+ * Decides the breaker for one reservation, in every scope it belongs to,
+ * and saves what changed in each, with its audit entry. In enforce mode a
+ * refusal in any scope refuses the reservation; the outcome returned is
+ * the narrowest refusing scope's, or else the narrowest scope's. Call
+ * inside the reservation's transaction, after the project's row is
+ * locked: that lock is what makes every instance see and change the same
+ * state.
+ *
+ * A half-open scope's probe is a reservation made since it went
+ * half-open, so when another scope or a budget refuses, no reservation is
+ * made and the probe is still there for the next step.
  */
 export async function evaluateBreaker(
   tx: Writer,
@@ -155,7 +176,31 @@ export async function evaluateBreaker(
   request: { runId?: string; customerId?: string; estimateMicros: bigint },
   now: Date,
 ): Promise<BreakerOutcome> {
-  const target = breakerScope(request);
+  const outcomes: BreakerOutcome[] = [];
+  for (const check of breakerChecks(policy, request)) {
+    outcomes.push(
+      await evaluateScope(
+        tx,
+        project,
+        check.policy,
+        { scope: check.scope, key: check.key },
+        request.estimateMicros,
+        now,
+      ),
+    );
+  }
+  return outcomes.find((o) => o.refuse) ?? outcomes[0];
+}
+
+/** The breaker of one scope: decided, and what changed saved and audited. */
+async function evaluateScope(
+  tx: Writer,
+  project: { id: string; organizationId: string },
+  policy: BreakerPolicy,
+  target: { scope: BreakerScope; key: string },
+  estimateMicros: bigint,
+  now: Date,
+): Promise<BreakerOutcome> {
   const [row] = await tx
     .select()
     .from(circuitBreakers)
@@ -180,7 +225,7 @@ export async function evaluateBreaker(
     policy,
     row ?? null,
     activity,
-    request.estimateMicros,
+    estimateMicros,
     now,
   );
   const outcome = { ...decision, ...target, mode: policy.mode };
@@ -192,7 +237,7 @@ export async function evaluateBreaker(
     windowSeconds: policy.windowSeconds,
     windowSpendUsd: microsToDecimal(activity.spendMicros),
     windowRequests: activity.requests,
-    estimateUsd: microsToDecimal(request.estimateMicros),
+    estimateUsd: microsToDecimal(estimateMicros),
     maxWindowSpendUsd:
       policy.maxWindowSpendMicros === null
         ? null
@@ -321,7 +366,8 @@ export function resetBreaker<
       .select({ id: projects.id })
       .from(projects)
       .where(eq(projects.id, found.projectId))
-      .for("update");
+      // The reservations' lock; like it, it leaves usage ingestion alone.
+      .for("no key update");
     const [breaker] = await tx
       .update(circuitBreakers)
       .set({
@@ -374,7 +420,8 @@ export function saveBreakerSettings<
       .select()
       .from(projects)
       .where(and(eq(projects.id, projectId), inOrganization(scope)))
-      .for("update");
+      // No key column changes, so this needn't block usage ingestion.
+      .for("no key update");
     if (!before) {
       return { result: { ok: false, error: "not_found" }, entry: null };
     }

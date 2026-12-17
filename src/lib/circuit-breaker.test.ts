@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseBreakerForm } from "./breaker-form";
 import {
+  breakerChecks,
   breakerScope,
   decideBreaker,
   tripReasons,
@@ -209,8 +210,23 @@ describe("parseBreakerForm", () => {
         breakerMaxWindowRequests: null,
         breakerMaxStepUsd: null,
         breakerCooldownSeconds: 600,
+        breakerCustomerMaxWindowSpendUsd: null,
+        breakerCustomerMaxWindowRequests: null,
+        breakerProjectMaxWindowSpendUsd: null,
+        breakerProjectMaxWindowRequests: null,
       },
     });
+  });
+
+  it("counts a limit across runs as a limit", () => {
+    const result = parseBreakerForm(
+      form({
+        ...valid,
+        breakerMaxWindowSpendUsd: "",
+        breakerProjectMaxWindowRequests: "50",
+      }),
+    );
+    expect(result.ok && result.values.breakerProjectMaxWindowRequests).toBe(50);
   });
 
   it("needs a limit unless the breaker is off", () => {
@@ -231,10 +247,81 @@ describe("parseBreakerForm", () => {
     ["breakerCooldownSeconds", "1.5"],
     ["breakerMaxWindowSpendUsd", "1.234"],
     ["breakerMaxWindowRequests", "-1"],
+    ["breakerCustomerMaxWindowSpendUsd", "abc"],
+    ["breakerCustomerMaxWindowRequests", "0"],
+    ["breakerProjectMaxWindowSpendUsd", "-2"],
+    ["breakerProjectMaxWindowRequests", "1.5"],
   ])("refuses %s = %j", (field, value) => {
     const result = parseBreakerForm(form({ ...valid, [field]: value }));
     expect(
       !result.ok && result.state.fieldErrors[field as "breakerMode"],
     ).toBeTruthy();
+  });
+});
+
+describe("breakerChecks", () => {
+  const policy: BreakerPolicy = {
+    mode: "enforce",
+    windowSeconds: 300,
+    maxWindowSpendMicros: 1_000_000n,
+    maxWindowRequests: 5,
+    maxStepMicros: 500_000n,
+    cooldownSeconds: 600,
+  };
+  const scopes = (p: BreakerPolicy, request: object) =>
+    breakerChecks(p, request).map((c) => `${c.scope}:${c.key}`);
+
+  it("checks only the narrowest scope without limits across runs", () => {
+    expect(scopes(policy, { runId: "r", customerId: "c" })).toEqual(["run:r"]);
+    expect(scopes(policy, { customerId: "c" })).toEqual(["customer:c"]);
+    expect(scopes(policy, {})).toEqual(["project:"]);
+    const none = { maxWindowSpendMicros: null, maxWindowRequests: null };
+    expect(
+      scopes(
+        { ...policy, wider: { customer: none, project: none } },
+        {
+          runId: "r",
+          customerId: "c",
+        },
+      ),
+    ).toEqual(["run:r"]);
+  });
+
+  it("adds the customer and the project, on their own limits", () => {
+    const wider = {
+      customer: { maxWindowSpendMicros: null, maxWindowRequests: 20 },
+      project: { maxWindowSpendMicros: 9_000_000n, maxWindowRequests: null },
+    };
+    const checks = breakerChecks(
+      { ...policy, wider },
+      { runId: "r", customerId: "c" },
+    );
+    expect(checks.map((c) => c.scope)).toEqual(["run", "customer", "project"]);
+    expect(checks[0].policy).toMatchObject({
+      maxWindowRequests: 5,
+      maxStepMicros: 500_000n,
+    });
+    expect(checks[1].policy).toMatchObject({
+      maxWindowSpendMicros: null,
+      maxWindowRequests: 20,
+      maxStepMicros: null,
+    });
+    expect(checks[2].policy).toMatchObject({
+      maxWindowSpendMicros: 9_000_000n,
+      maxWindowRequests: null,
+    });
+    // Without a run the customer is the narrowest: the lower limit applies.
+    const own = breakerChecks(
+      {
+        ...policy,
+        wider: {
+          ...wider,
+          customer: { ...wider.customer, maxWindowRequests: 3 },
+        },
+      },
+      { customerId: "c" },
+    );
+    expect(own.map((c) => c.scope)).toEqual(["customer", "project"]);
+    expect(own[0].policy.maxWindowRequests).toBe(3);
   });
 });

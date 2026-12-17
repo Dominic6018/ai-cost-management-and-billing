@@ -1,5 +1,5 @@
 {
-  "id": "00b525f3-9919-45a4-a7cf-3a32731e2389",
+  "id": "a27a4167-8a07-4fa7-8fb5-3ca5922fc14c",
   "prevId": "a27ff4b7-d6dd-4b9f-8dae-95a2822f8be2",
   "version": "7",
   "dialect": "postgresql",
@@ -185,75 +185,6 @@
           "value": "\"account_invitations\".\"accepted_at\" is null or \"account_invitations\".\"revoked_at\" is null"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.alert_recipients": {
-      "name": "alert_recipients",
-      "schema": "",
-      "columns": {
-        "organization_id": {
-          "name": "organization_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "alert_recipients_organization_id_organizations_id_fk": {
-          "name": "alert_recipients_organization_id_organizations_id_fk",
-          "tableFrom": "alert_recipients",
-          "tableTo": "organizations",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "alert_recipients_user_id_organization_id_users_id_organization_id_fk": {
-          "name": "alert_recipients_user_id_organization_id_users_id_organization_id_fk",
-          "tableFrom": "alert_recipients",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id",
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organization_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "alert_recipients_organization_id_user_id_pk": {
-          "name": "alert_recipients_organization_id_user_id_pk",
-          "columns": [
-            "organization_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.api_keys": {
@@ -510,7 +441,7 @@
       "checkConstraints": {
         "audit_log_action_valid": {
           "name": "audit_log_action_valid",
-          "value": "\"audit_log\".\"action\" in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset', 'billing.usage_trued_up', 'organization.alert_recipients_changed')"
+          "value": "\"audit_log\".\"action\" in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset', 'billing.usage_trued_up')"
         }
       },
       "isRLSEnabled": false
@@ -2185,7 +2116,7 @@
         },
         "budget_notifications_channel_valid": {
           "name": "budget_notifications_channel_valid",
-          "value": "\"budget_notifications\".\"channel\" in ('webhook', 'slack', 'email', 'team_email')"
+          "value": "\"budget_notifications\".\"channel\" in ('webhook', 'slack', 'email')"
         }
       },
       "isRLSEnabled": false
@@ -2810,7 +2741,7 @@
         },
         "customer_limit_notifications_channel_valid": {
           "name": "customer_limit_notifications_channel_valid",
-          "value": "\"customer_limit_notifications\".\"channel\" in ('webhook', 'slack', 'email', 'team_email')"
+          "value": "\"customer_limit_notifications\".\"channel\" in ('webhook', 'slack', 'email')"
         }
       },
       "isRLSEnabled": false
@@ -3858,6 +3789,30 @@
           "notNull": true,
           "default": 600
         },
+        "breaker_customer_max_window_spend_usd": {
+          "name": "breaker_customer_max_window_spend_usd",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "breaker_customer_max_window_requests": {
+          "name": "breaker_customer_max_window_requests",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "breaker_project_max_window_spend_usd": {
+          "name": "breaker_project_max_window_spend_usd",
+          "type": "numeric(12, 2)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "breaker_project_max_window_requests": {
+          "name": "breaker_project_max_window_requests",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3941,6 +3896,10 @@
         "projects_breaker_valid": {
           "name": "projects_breaker_valid",
           "value": "\"projects\".\"breaker_mode\" in ('off', 'monitor', 'enforce') AND \"projects\".\"breaker_window_seconds\" > 0 AND \"projects\".\"breaker_cooldown_seconds\" > 0 AND (\"projects\".\"breaker_max_window_spend_usd\" IS NULL OR \"projects\".\"breaker_max_window_spend_usd\" >= 0) AND (\"projects\".\"breaker_max_window_requests\" IS NULL OR \"projects\".\"breaker_max_window_requests\" > 0) AND (\"projects\".\"breaker_max_step_usd\" IS NULL OR \"projects\".\"breaker_max_step_usd\" >= 0)"
+        },
+        "projects_breaker_wider_valid": {
+          "name": "projects_breaker_wider_valid",
+          "value": "(\"projects\".\"breaker_customer_max_window_spend_usd\" IS NULL OR \"projects\".\"breaker_customer_max_window_spend_usd\" >= 0) AND (\"projects\".\"breaker_customer_max_window_requests\" IS NULL OR \"projects\".\"breaker_customer_max_window_requests\" > 0) AND (\"projects\".\"breaker_project_max_window_spend_usd\" IS NULL OR \"projects\".\"breaker_project_max_window_spend_usd\" >= 0) AND (\"projects\".\"breaker_project_max_window_requests\" IS NULL OR \"projects\".\"breaker_project_max_window_requests\" > 0)"
         },
         "projects_run_limits_positive": {
           "name": "projects_run_limits_positive",
@@ -4663,7 +4622,7 @@
         },
         "spend_signal_notifications_channel_valid": {
           "name": "spend_signal_notifications_channel_valid",
-          "value": "\"spend_signal_notifications\".\"channel\" in ('webhook', 'slack', 'email', 'team_email')"
+          "value": "\"spend_signal_notifications\".\"channel\" in ('webhook', 'slack', 'email')"
         }
       },
       "isRLSEnabled": false
@@ -5313,27 +5272,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "users_id_organization_idx": {
-          "name": "users_id_organization_idx",
-          "columns": [
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}

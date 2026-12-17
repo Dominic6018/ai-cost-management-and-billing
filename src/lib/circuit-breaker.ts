@@ -38,6 +38,18 @@ export interface BreakerPolicy {
   /** The largest estimate one step may hold. */
   maxStepMicros: bigint | null;
   cooldownSeconds: number;
+  /**
+   * Window limits across all of one customer's runs, and across the whole
+   * project, checked on top of the request's own scope. Null limits are
+   * never tripped, so without them only the narrowest scope is checked.
+   */
+  wider?: Record<"customer" | "project", WindowLimits>;
+}
+
+/** Limits on a scope's spend and reservations in the window. */
+export interface WindowLimits {
+  maxWindowSpendMicros: bigint | null;
+  maxWindowRequests: number | null;
 }
 
 export const DEFAULT_WINDOW_SECONDS = 300;
@@ -53,6 +65,68 @@ export function breakerScope(request: {
     return { scope: "customer", key: request.customerId };
   }
   return { scope: "project", key: "" };
+}
+
+/** The lower of two limits, where null is no limit. */
+function lower<T extends bigint | number>(a: T | null, b: T | null): T | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  return a < b ? a : b;
+}
+
+/**
+ * Every scope a request is judged in, narrowest first, each with the
+ * limits that apply there. The narrowest gets the project's breaker
+ * limits, as it always has, plus its own wider limit when it is the
+ * customer or the project. The customer (when named) and the project are
+ * checked too, on their own limits only, so a caller can't escape them by
+ * naming a new run for every step. A wider scope without limits is left
+ * out, which keeps a project without them exactly as it was.
+ */
+export function breakerChecks(
+  policy: BreakerPolicy,
+  request: { runId?: string; customerId?: string },
+): { scope: BreakerScope; key: string; policy: BreakerPolicy }[] {
+  const narrowest = breakerScope(request);
+  const own = (scope: BreakerScope) =>
+    scope === "run" ? null : (policy.wider?.[scope] ?? null);
+  const first = own(narrowest.scope);
+  const checks = [
+    {
+      ...narrowest,
+      policy: {
+        ...policy,
+        maxWindowSpendMicros: lower(
+          policy.maxWindowSpendMicros,
+          first?.maxWindowSpendMicros ?? null,
+        ),
+        maxWindowRequests: lower(
+          policy.maxWindowRequests,
+          first?.maxWindowRequests ?? null,
+        ),
+      },
+    },
+  ];
+  const wider: { scope: BreakerScope; key: string }[] = [];
+  if (narrowest.scope === "run" && request.customerId !== undefined) {
+    wider.push({ scope: "customer", key: request.customerId });
+  }
+  if (narrowest.scope !== "project") wider.push({ scope: "project", key: "" });
+  for (const target of wider) {
+    const limits = own(target.scope);
+    if (
+      !limits ||
+      (limits.maxWindowSpendMicros === null &&
+        limits.maxWindowRequests === null)
+    ) {
+      continue;
+    }
+    checks.push({
+      ...target,
+      policy: { ...policy, ...limits, maxStepMicros: null },
+    });
+  }
+  return checks;
 }
 
 /** The scope's breaker as stored; absent until it first trips. */

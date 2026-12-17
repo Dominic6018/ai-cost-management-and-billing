@@ -108,6 +108,23 @@ export const projects = pgTable(
     breakerCooldownSeconds: integer("breaker_cooldown_seconds")
       .notNull()
       .default(600),
+    // Limits across every run of one customer, and across the whole
+    // project, checked on top of the request's own scope. Null: none, so
+    // a project without them behaves as it did before they existed.
+    breakerCustomerMaxWindowSpendUsd: numeric(
+      "breaker_customer_max_window_spend_usd",
+      { precision: 12, scale: 2 },
+    ),
+    breakerCustomerMaxWindowRequests: integer(
+      "breaker_customer_max_window_requests",
+    ),
+    breakerProjectMaxWindowSpendUsd: numeric(
+      "breaker_project_max_window_spend_usd",
+      { precision: 12, scale: 2 },
+    ),
+    breakerProjectMaxWindowRequests: integer(
+      "breaker_project_max_window_requests",
+    ),
     ...timestamps,
   },
   (t) => [
@@ -125,6 +142,10 @@ export const projects = pgTable(
     check(
       "projects_breaker_valid",
       sql`${t.breakerMode} in ('off', 'monitor', 'enforce') AND ${t.breakerWindowSeconds} > 0 AND ${t.breakerCooldownSeconds} > 0 AND (${t.breakerMaxWindowSpendUsd} IS NULL OR ${t.breakerMaxWindowSpendUsd} >= 0) AND (${t.breakerMaxWindowRequests} IS NULL OR ${t.breakerMaxWindowRequests} > 0) AND (${t.breakerMaxStepUsd} IS NULL OR ${t.breakerMaxStepUsd} >= 0)`,
+    ),
+    check(
+      "projects_breaker_wider_valid",
+      sql`(${t.breakerCustomerMaxWindowSpendUsd} IS NULL OR ${t.breakerCustomerMaxWindowSpendUsd} >= 0) AND (${t.breakerCustomerMaxWindowRequests} IS NULL OR ${t.breakerCustomerMaxWindowRequests} > 0) AND (${t.breakerProjectMaxWindowSpendUsd} IS NULL OR ${t.breakerProjectMaxWindowSpendUsd} >= 0) AND (${t.breakerProjectMaxWindowRequests} IS NULL OR ${t.breakerProjectMaxWindowRequests} > 0)`,
     ),
     check(
       "projects_run_limits_positive",
@@ -931,6 +952,34 @@ export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
  * is unknown, so it keeps counting, whatever its expiry, until the usage
  * is priced and it becomes `settled`.
  */
+/**
+ * Recorded AI API cost per project, customer and UTC month, so budget
+ * checks read a few totals instead of summing every event. Kept by the
+ * usage_events_rollup trigger in the same transaction as every insert,
+ * update and delete of usage, so it always agrees with usage_events;
+ * `npm run rollup:check` confirms that. Unpriced usage counts as 0, as
+ * in a sum of cost_usd. Usage without a customer is under ''.
+ */
+export const usageSpendRollups = pgTable(
+  "usage_spend_rollups",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    month: date("month").notNull(),
+    customerId: text("customer_id").notNull(),
+    costUsd: numeric("cost_usd", { precision: 18, scale: 6 })
+      .notNull()
+      .default("0"),
+    events: integer("events").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.month, t.customerId] }),
+    // A customer's month across the organization's projects.
+    index("usage_spend_rollups_customer_idx").on(t.customerId, t.month),
+  ],
+);
+
 export const budgetReservations = pgTable(
   "budget_reservations",
   {

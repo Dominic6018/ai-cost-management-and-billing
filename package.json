@@ -1,5 +1,5 @@
 {
-  "name": "ai-api-cost-tracker",
+  "name": "metervanta",
   "version": "0.2.0",
   "private": true,
   "license": "MIT",
@@ -24,8 +24,10 @@
     "org": "tsx src/db/scripts/org.ts",
     "billing": "tsx src/db/scripts/billing.ts",
     "reprice": "tsx src/db/scripts/reprice.ts",
+    "rollup:check": "tsx src/db/scripts/rollup-check.ts",
     "reconcile": "tsx src/db/scripts/reconcile.ts",
     "budget-alerts": "tsx src/db/scripts/budget-alerts.ts",
+    "bench:reservations": "tsx src/db/scripts/bench-reservations.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio"
   },
