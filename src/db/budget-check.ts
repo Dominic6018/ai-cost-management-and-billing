@@ -14,6 +14,7 @@ import {
   projects,
   runStops,
   usageEvents,
+  usageSpendRollups,
 } from "./schema";
 
 /** Any Drizzle Postgres database, so callers and tests can pass their own. */
@@ -30,9 +31,10 @@ export function holdCounts(now: Date) {
 /**
  * A project's caps, this UTC month's spend (counted like the dashboard,
  * from the start of the month) and, given a run ID, that run's total
- * spend across all time. One query; both sums use the
- * (project_id, occurred_at) and (project_id, run_id) indexes.
- * Undefined when the project doesn't exist.
+ * spend across all time. One query. The month's spend comes from
+ * usage_spend_rollups, which a trigger keeps equal to usage_events, so it
+ * costs the same however much usage the month has; the run's spend uses
+ * the (project_id, run_id) index. Undefined when the project doesn't exist.
  */
 export async function getBudgetCheckInputs(
   db: Database,
@@ -43,6 +45,7 @@ export async function getBudgetCheckInputs(
 ): Promise<BudgetCheckInputs | undefined> {
   // postgres-js doesn't serialize Date objects in raw sql, so pass ISO text.
   const monthStart = spendWindows(now).month.toISOString();
+  const month = monthStart.slice(0, 10);
   // Filter by the project ID as a parameter rather than correlating with
   // the outer row: in a single-table select Drizzle renders columns
   // unqualified, so `projects.id` would resolve to `usage_events.id` here.
@@ -59,9 +62,9 @@ export async function getBudgetCheckInputs(
       runBudgetUsd: projects.runBudgetUsd,
       runMaxSteps: projects.runMaxSteps,
       runMaxSeconds: projects.runMaxSeconds,
-      monthSpentUsd: sum(
-        sql`${usageEvents.occurredAt} >= ${monthStart}::timestamptz`,
-      ),
+      // Every customer's rollup for this month, and none for later ones,
+      // which only usage reported ahead of time could have.
+      monthSpentUsd: sql<string>`(select coalesce(sum(${usageSpendRollups.costUsd}), 0)::numeric(14, 6)::text from ${usageSpendRollups} where ${usageSpendRollups.projectId} = ${projectId}::uuid and ${usageSpendRollups.month} >= ${month}::date)`,
       runSpentUsd:
         runId === undefined
           ? sql<null>`null`
@@ -172,17 +175,18 @@ export async function getCustomerInputs(
         ),
       ),
     );
+  // From the rollups, like the project's month (see getBudgetCheckInputs).
   const [spent] = await db
     .select({
-      usd: sql<string>`coalesce(sum(${usageEvents.costUsd}), 0)::numeric(14, 6)::text`,
+      usd: sql<string>`coalesce(sum(${usageSpendRollups.costUsd}), 0)::numeric(14, 6)::text`,
     })
-    .from(usageEvents)
-    .innerJoin(projects, eq(projects.id, usageEvents.projectId))
+    .from(usageSpendRollups)
+    .innerJoin(projects, eq(projects.id, usageSpendRollups.projectId))
     .where(
       and(
         sameOrganization,
-        eq(usageEvents.customerId, customerId),
-        sql`${usageEvents.occurredAt} >= ${monthStart}::timestamptz`,
+        eq(usageSpendRollups.customerId, customerId),
+        sql`${usageSpendRollups.month} >= ${month}::date`,
       ),
     );
   const [held] = await db

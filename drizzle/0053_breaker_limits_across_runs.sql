@@ -1,0 +1,5 @@
+ALTER TABLE "projects" ADD COLUMN "breaker_customer_max_window_spend_usd" numeric(12, 2);--> statement-breakpoint
+ALTER TABLE "projects" ADD COLUMN "breaker_customer_max_window_requests" integer;--> statement-breakpoint
+ALTER TABLE "projects" ADD COLUMN "breaker_project_max_window_spend_usd" numeric(12, 2);--> statement-breakpoint
+ALTER TABLE "projects" ADD COLUMN "breaker_project_max_window_requests" integer;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_breaker_wider_valid" CHECK (("projects"."breaker_customer_max_window_spend_usd" IS NULL OR "projects"."breaker_customer_max_window_spend_usd" >= 0) AND ("projects"."breaker_customer_max_window_requests" IS NULL OR "projects"."breaker_customer_max_window_requests" > 0) AND ("projects"."breaker_project_max_window_spend_usd" IS NULL OR "projects"."breaker_project_max_window_spend_usd" >= 0) AND ("projects"."breaker_project_max_window_requests" IS NULL OR "projects"."breaker_project_max_window_requests" > 0));

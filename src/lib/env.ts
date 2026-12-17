@@ -18,6 +18,15 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  // Requests a minute per valid API key; 0 turns the limit off.
+  API_KEY_RATE_LIMIT: z
+    .string()
+    .trim()
+    .regex(
+      /^\d*$/,
+      "API_KEY_RATE_LIMIT must be a whole number, or 0 for no limit",
+    )
+    .optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

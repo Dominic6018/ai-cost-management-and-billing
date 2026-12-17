@@ -64,6 +64,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   "circuit.closed": "Circuit breaker closed",
   "circuit.reset": "Reset circuit breaker",
   "billing.usage_trued_up": "Billed late usage",
+  "organization.alert_recipients_changed": "Changed alert recipients",
   "billing.stripe_refunded": "Refunded in Stripe",
 };
 
@@ -80,6 +81,10 @@ const PROJECT_FIELDS = [
   "breakerMaxWindowRequests",
   "breakerMaxStepUsd",
   "breakerCooldownSeconds",
+  "breakerCustomerMaxWindowSpendUsd",
+  "breakerCustomerMaxWindowRequests",
+  "breakerProjectMaxWindowSpendUsd",
+  "breakerProjectMaxWindowRequests",
 ] as const satisfies ReadonlyArray<keyof Project>;
 
 export function projectCreatedEntry(project: Project): AuditEntry {
@@ -217,6 +222,19 @@ export function roleChangedEntry(change: {
     action: "account.role_changed",
     target: change.email,
     details: { role: { from: change.previousRole, to: change.role } },
+  };
+}
+
+/** Who gets the organization's alert emails, by account email. */
+export function alertRecipientsChangedEntry(change: {
+  added: string[];
+  removed: string[];
+}): AuditEntry | null {
+  if (change.added.length === 0 && change.removed.length === 0) return null;
+  return {
+    action: "organization.alert_recipients_changed",
+    target: "alert emails",
+    details: { added: change.added, removed: change.removed },
   };
 }
 

@@ -11,6 +11,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -107,6 +108,23 @@ export const projects = pgTable(
     breakerCooldownSeconds: integer("breaker_cooldown_seconds")
       .notNull()
       .default(600),
+    // Limits across every run of one customer, and across the whole
+    // project, checked on top of the request's own scope. Null: none, so
+    // a project without them behaves as it did before they existed.
+    breakerCustomerMaxWindowSpendUsd: numeric(
+      "breaker_customer_max_window_spend_usd",
+      { precision: 12, scale: 2 },
+    ),
+    breakerCustomerMaxWindowRequests: integer(
+      "breaker_customer_max_window_requests",
+    ),
+    breakerProjectMaxWindowSpendUsd: numeric(
+      "breaker_project_max_window_spend_usd",
+      { precision: 12, scale: 2 },
+    ),
+    breakerProjectMaxWindowRequests: integer(
+      "breaker_project_max_window_requests",
+    ),
     ...timestamps,
   },
   (t) => [
@@ -124,6 +142,10 @@ export const projects = pgTable(
     check(
       "projects_breaker_valid",
       sql`${t.breakerMode} in ('off', 'monitor', 'enforce') AND ${t.breakerWindowSeconds} > 0 AND ${t.breakerCooldownSeconds} > 0 AND (${t.breakerMaxWindowSpendUsd} IS NULL OR ${t.breakerMaxWindowSpendUsd} >= 0) AND (${t.breakerMaxWindowRequests} IS NULL OR ${t.breakerMaxWindowRequests} > 0) AND (${t.breakerMaxStepUsd} IS NULL OR ${t.breakerMaxStepUsd} >= 0)`,
+    ),
+    check(
+      "projects_breaker_wider_valid",
+      sql`(${t.breakerCustomerMaxWindowSpendUsd} IS NULL OR ${t.breakerCustomerMaxWindowSpendUsd} >= 0) AND (${t.breakerCustomerMaxWindowRequests} IS NULL OR ${t.breakerCustomerMaxWindowRequests} > 0) AND (${t.breakerProjectMaxWindowSpendUsd} IS NULL OR ${t.breakerProjectMaxWindowSpendUsd} >= 0) AND (${t.breakerProjectMaxWindowRequests} IS NULL OR ${t.breakerProjectMaxWindowRequests} > 0)`,
     ),
     check(
       "projects_run_limits_positive",
@@ -593,6 +615,8 @@ export const users = pgTable(
       .on(t.oidcSubject)
       .where(sql`${t.oidcSubject} is not null`),
     index("users_organization_id_idx").on(t.organizationId),
+    // The target of alert_recipients' (user, organization) foreign key.
+    uniqueIndex("users_id_organization_idx").on(t.id, t.organizationId),
     check("users_role_valid", sql`${t.role} in ('admin', 'member', 'viewer')`),
   ],
 );
@@ -830,6 +854,7 @@ export const AUDIT_ACTIONS = [
   "circuit.closed",
   "circuit.reset",
   "billing.usage_trued_up",
+  "organization.alert_recipients_changed",
   "billing.stripe_refunded",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -868,7 +893,7 @@ export const auditLog = pgTable(
     ),
     check(
       "audit_log_action_valid",
-      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset', 'billing.usage_trued_up', 'billing.stripe_refunded')`,
+      sql`${t.action} in ('project.created', 'project.updated', 'price.added', 'price.ended', 'account.created', 'account.role_changed', 'account.password_reset', 'account.sessions_revoked', 'api_key.created', 'api_key.revoked', 'organization.created', 'account.organization_changed', 'usage.repriced', 'billing.customer_created', 'billing.adjusted', 'billing.reversed', 'billing.plan_created', 'billing.subscribed', 'billing.unsubscribed', 'billing.charged', 'billing.credit_granted', 'billing.credits_applied', 'billing.credit_refunded', 'billing.stripe_invoiced', 'billing.stripe_paid', 'account.invited', 'account.invitation_revoked', 'billing.portal_link_created', 'billing.portal_link_revoked', 'billing.customer_email_set', 'account.password_reset_link_created', 'unit_price.added', 'unit_price.ended', 'run.stopped', 'run.resumed', 'circuit.opened', 'circuit.closed', 'circuit.reset', 'billing.usage_trued_up', 'organization.alert_recipients_changed', 'billing.stripe_refunded')`,
     ),
   ],
 );
@@ -928,6 +953,34 @@ export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
  * is unknown, so it keeps counting, whatever its expiry, until the usage
  * is priced and it becomes `settled`.
  */
+/**
+ * Recorded AI API cost per project, customer and UTC month, so budget
+ * checks read a few totals instead of summing every event. Kept by the
+ * usage_events_rollup trigger in the same transaction as every insert,
+ * update and delete of usage, so it always agrees with usage_events;
+ * `npm run rollup:check` confirms that. Unpriced usage counts as 0, as
+ * in a sum of cost_usd. Usage without a customer is under ''.
+ */
+export const usageSpendRollups = pgTable(
+  "usage_spend_rollups",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    month: date("month").notNull(),
+    customerId: text("customer_id").notNull(),
+    costUsd: numeric("cost_usd", { precision: 18, scale: 6 })
+      .notNull()
+      .default("0"),
+    events: integer("events").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.month, t.customerId] }),
+    // A customer's month across the organization's projects.
+    index("usage_spend_rollups_customer_idx").on(t.customerId, t.month),
+  ],
+);
+
 export const budgetReservations = pgTable(
   "budget_reservations",
   {
@@ -1188,7 +1241,18 @@ export const reconciliationLines = pgTable(
 
 export type ReconciliationLine = typeof reconciliationLines.$inferSelect;
 
-export const ALERT_CHANNELS = ["webhook", "slack", "email"] as const;
+/**
+ * Where a notification goes. "webhook", "slack" and "email" are the
+ * installation's BUDGET_ALERT_* destinations, used for the default
+ * organization only; "team_email" is one email to the accounts an
+ * organization's admins chose (alert_recipients).
+ */
+export const ALERT_CHANNELS = [
+  "webhook",
+  "slack",
+  "email",
+  "team_email",
+] as const;
 export type AlertChannel = (typeof ALERT_CHANNELS)[number];
 
 /**
@@ -1231,8 +1295,34 @@ export const budgetNotifications = pgTable(
     ),
     check(
       "budget_notifications_channel_valid",
-      sql`${t.channel} in ('webhook', 'slack', 'email')`,
+      sql`${t.channel} in ('webhook', 'slack', 'email', 'team_email')`,
     ),
+  ],
+);
+
+/**
+ * The accounts an organization's alerts are emailed to, chosen by its
+ * admins on /team. The foreign key to (user, organization) means only an
+ * account in that organization can be one; deleting the account removes
+ * it, and moving the account to another organization removes it first.
+ */
+export const alertRecipients = pgTable(
+  "alert_recipients",
+  {
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.organizationId, t.userId] }),
+    foreignKey({
+      columns: [t.userId, t.organizationId],
+      foreignColumns: [users.id, users.organizationId],
+    }).onDelete("cascade"),
   ],
 );
 
@@ -1277,7 +1367,7 @@ export const spendSignalNotifications = pgTable(
     ),
     check(
       "spend_signal_notifications_channel_valid",
-      sql`${t.channel} in ('webhook', 'slack', 'email')`,
+      sql`${t.channel} in ('webhook', 'slack', 'email', 'team_email')`,
     ),
   ],
 );
@@ -1367,7 +1457,7 @@ export const customerLimitNotifications = pgTable(
     ),
     check(
       "customer_limit_notifications_channel_valid",
-      sql`${t.channel} in ('webhook', 'slack', 'email')`,
+      sql`${t.channel} in ('webhook', 'slack', 'email', 'team_email')`,
     ),
   ],
 );

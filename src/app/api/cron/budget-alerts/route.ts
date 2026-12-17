@@ -5,10 +5,8 @@ import {
 } from "@/db/budget-notifications";
 import { runCircuitAlerts } from "@/db/circuit-alerts";
 import { runCustomerLimitAlerts } from "@/db/customer-limit-alerts";
-import {
-  configuredChannels,
-  parseAlertConfig,
-} from "@/lib/budget-notifications";
+import { alertRouting } from "@/db/alert-routing";
+import { parseAlertConfig } from "@/lib/budget-notifications";
 import { createCronHandler } from "../handler";
 
 // Called by Vercel Cron (vercel.json): sends budget, forecast and spike
@@ -21,10 +19,10 @@ export const GET = createCronHandler({
   secret: () => process.env.CRON_SECRET,
   run: async () => {
     const config = parseAlertConfig(process.env);
-    if (configuredChannels(config).length === 0) {
+    if (!(await alertRouting(db, config)).any) {
       return {
         checked: 0,
-        note: "No destinations: set a BUDGET_ALERT_* webhook, Slack or email",
+        note: "No destinations: set a BUDGET_ALERT_* webhook, Slack or email, or choose alert recipients on /team with a mail server set up",
       };
     }
     const options = { config };

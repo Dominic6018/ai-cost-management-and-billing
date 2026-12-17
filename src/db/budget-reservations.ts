@@ -56,6 +56,11 @@ export type ReserveResult =
       reservation: BudgetReservation | null;
       /** True when this reservation id was already used. */
       replayed: boolean;
+      /**
+       * True when this request opened a circuit breaker, so its alert can
+       * be sent once the transaction has committed.
+       */
+      breakerOpened?: boolean;
     }
   | { ok: false; error: "project_not_found" | "reservation_conflict" };
 
@@ -63,7 +68,9 @@ export type ReserveResult =
  * Holds part of the project's budgets for a step, if it fits. The
  * project's row is locked for the length of the transaction, so concurrent
  * reservations for one project are decided one after another, each seeing
- * the holds before it. Spend counts recorded usage plus unexpired holds.
+ * the holds before it. The lock is FOR NO KEY UPDATE: it excludes other
+ * reservations, but not the FOR KEY SHARE that storing usage takes to
+ * check its foreign key, so ingestion never waits for a reservation. Spend counts recorded usage plus unexpired holds.
  *
  * A reservation id is the caller's, unique per project: repeating it
  * returns the existing hold, and repeating it for a different amount or
@@ -84,7 +91,7 @@ export async function reserveBudget<
       .select()
       .from(projects)
       .where(eq(projects.id, projectId))
-      .for("update");
+      .for("no key update");
     if (!project) return { ok: false, error: "project_not_found" } as const;
     // A customer's limit spans projects, so holds for one customer are
     // decided in turn too, whichever project they're made in.
@@ -145,6 +152,7 @@ export async function reserveBudget<
         },
         reservation: existing,
         replayed: true,
+        breakerOpened: false,
       } as const;
     }
 
@@ -154,6 +162,8 @@ export async function reserveBudget<
       ? await evaluateBreaker(tx, project, policy, request, now)
       : null;
     const decision = decideBudgetCheck(request, inputs, now);
+    const breakerOpened =
+      breaker?.transition === "opened" || breaker?.transition === "reopened";
     if (breaker) {
       decision.circuit = {
         scope: breaker.scope,
@@ -212,6 +222,7 @@ export async function reserveBudget<
         decision,
         reservation: null,
         replayed: false,
+        breakerOpened,
       } as const;
     }
     const [reservation] = await tx
@@ -226,7 +237,13 @@ export async function reserveBudget<
         createdAt: now,
       })
       .returning();
-    return { ok: true, decision, reservation, replayed: false } as const;
+    return {
+      ok: true,
+      decision,
+      reservation,
+      replayed: false,
+      breakerOpened,
+    } as const;
   });
 }
 

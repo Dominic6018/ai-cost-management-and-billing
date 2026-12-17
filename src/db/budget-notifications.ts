@@ -1,7 +1,6 @@
 import { eq, inArray } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
-  configuredChannels,
   deliverAlert,
   alertPeriod,
   planBudgetAlerts,
@@ -20,6 +19,7 @@ import {
   spendSignalNotifications,
   type AlertChannel,
 } from "./schema";
+import { alertRouting } from "./alert-routing";
 import { ALL_ORGANIZATIONS } from "./scope";
 import { getSpendOverview } from "./spend";
 
@@ -57,8 +57,9 @@ export interface RunBudgetAlertsOptions {
 }
 
 /**
- * Checks this month's spend against every budget and notifies each
- * configured channel once per project and threshold. Meant to be run on
+ * Checks this month's spend against every budget and notifies each of the
+ * project's organization's channels (see alertRouting) once per project
+ * and threshold. Meant to be run on
  * a schedule; running it again sends nothing new.
  *
  * Each notification is claimed with a unique row before it's sent, so
@@ -71,8 +72,8 @@ export async function runBudgetAlerts(
   options: RunBudgetAlertsOptions,
 ): Promise<AlertResult[]> {
   const now = options.now ?? new Date();
-  const channels = configuredChannels(options.config);
-  if (channels.length === 0) return [];
+  const routing = await alertRouting(db, options.config);
+  if (!routing.any) return [];
 
   const overview = await getSpendOverview(db, ALL_ORGANIZATIONS, now);
   const alerts = planBudgetAlerts(overview.projects, now);
@@ -98,7 +99,9 @@ export async function runBudgetAlerts(
 
   const results: AlertResult[] = [];
   for (const alert of alerts) {
-    for (const channel of channels) {
+    const organizationId = routing.organizationOf(alert.project.id);
+    const config = routing.config(organizationId);
+    for (const channel of routing.channels(organizationId)) {
       if (alreadySent(alert, channel)) {
         results.push({ alert, channel, outcome: "already_sent" });
         continue;
@@ -126,7 +129,7 @@ export async function runBudgetAlerts(
         continue;
       }
 
-      const delivery = await deliverAlert(alert, channel, options.config, {
+      const delivery = await deliverAlert(alert, channel, config, {
         fetch: options.fetch,
         sendEmail: options.sendEmail,
         now,
@@ -165,7 +168,7 @@ export interface SignalResult {
 /**
  * Sends the overview's early warnings, a forecast over budget (once per
  * project and month) and a spending spike (once per project and UTC
- * day), to each configured channel. Claimed before sending and released
+ * day), to each of the project's organization's channels. Claimed before sending and released
  * if delivery fails, as for budget thresholds.
  */
 export async function runSpendSignalAlerts(
@@ -173,8 +176,8 @@ export async function runSpendSignalAlerts(
   options: RunBudgetAlertsOptions,
 ): Promise<SignalResult[]> {
   const now = options.now ?? new Date();
-  const channels = configuredChannels(options.config);
-  if (channels.length === 0) return [];
+  const routing = await alertRouting(db, options.config);
+  if (!routing.any) return [];
 
   const overview = await getSpendOverview(db, ALL_ORGANIZATIONS, now);
   const alerts = planSignalAlerts(overview.projects, now);
@@ -201,7 +204,9 @@ export async function runSpendSignalAlerts(
 
   const results: SignalResult[] = [];
   for (const alert of alerts) {
-    for (const channel of channels) {
+    const organizationId = routing.organizationOf(alert.project.id);
+    const config = routing.config(organizationId);
+    for (const channel of routing.channels(organizationId)) {
       if (alreadySent(alert, channel)) {
         results.push({ alert, channel, outcome: "already_sent" });
         continue;
@@ -228,7 +233,7 @@ export async function runSpendSignalAlerts(
         continue;
       }
 
-      const delivery = await deliverSignal(alert, channel, options.config, {
+      const delivery = await deliverSignal(alert, channel, config, {
         fetch: options.fetch,
         sendEmail: options.sendEmail,
         now,

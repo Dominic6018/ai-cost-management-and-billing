@@ -8,6 +8,7 @@ import { budgetStatus, budgetUtilization } from "@/lib/budget";
 import { parseEnv } from "@/lib/env";
 import { outcomes, projects, usageEvents } from "../schema";
 import { getSpendOverview } from "../spend";
+import { rollupDifferences } from "../usage-rollups";
 import { generateDemoData } from "./generate";
 import { loadDemoData, removeDemoData } from "./load";
 import { ALL_ORGANIZATIONS } from "../scope";
@@ -51,6 +52,8 @@ describe("loadDemoData", () => {
 
     expect(await loadDemoData(db, data)).toEqual(expected);
     expect(await demoCounts()).toEqual(expected);
+    // The spend rollups follow the replaced usage exactly.
+    expect(await rollupDifferences(db)).toEqual([]);
 
     // Outcomes load with the events, and re-loading replaces them too.
     const [stored] = await db
@@ -123,6 +126,7 @@ describe("removeDemoData", () => {
       await loadDemoData(db, data);
       expect(await removeDemoData(db)).toBe(data.projects.length);
       expect(await demoCounts()).toEqual({ projects: 0, events: 0 });
+      expect(await rollupDifferences(db)).toEqual([]);
       const [still] = await db
         .select()
         .from(projects)

@@ -267,6 +267,36 @@ describe("invoicing the ledger in Stripe", () => {
     expect(await invoices(t.customer.id)).toEqual([]);
   });
 
+  it("never invoices a payment received through Stripe", async () => {
+    const t = await setup();
+    const stripe = fakeStripe("live");
+    await t.entry(64_000_000n, "Pro plan, 2026-10");
+    expect(
+      await invoiceOpenEntries(db, t.actor, stripe, t.customer),
+    ).toMatchObject({ ok: true, entries: 1 });
+    // The webhook records the invoice as paid.
+    await db.insert(billingLedgerEntries).values({
+      organizationId: t.organization.id,
+      customerId: t.customer.id,
+      kind: "payment",
+      amountUsd: "-64.000000",
+      description: "Paid in Stripe, invoice in_1",
+      entryKey: "stripe:in_1:paid",
+      createdBy: "Stripe webhook",
+    });
+    // Nothing new to bill: the customer isn't listed or invoiced.
+    expect(await customersWithOpenEntries(db, t.scope, "live")).toEqual([]);
+    expect(await invoiceOpenEntries(db, t.actor, stripe, t.customer)).toEqual({
+      ok: false,
+      error: "nothing_to_invoice",
+    });
+    // Next month is billed in full, not netted against last month's payment.
+    await t.entry(64_000_000n, "Pro plan, 2026-11");
+    expect(
+      await invoiceOpenEntries(db, t.actor, stripe, t.customer),
+    ).toMatchObject({ ok: true, entries: 1, invoice: { amountCents: 6400n } });
+  });
+
   it("can be retried after a failure, without a second invoice", async () => {
     const t = await setup();
     const stripe = fakeStripe();

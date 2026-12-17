@@ -103,6 +103,42 @@ export function BreakerForm({
         state={state}
         decimal
       />
+      <fieldset className="flex flex-col gap-5">
+        <legend className="mb-1 text-sm font-medium">Across runs</legend>
+        <p className="-mt-3 text-xs text-secondary">
+          The limits above apply to each run, or to a customer or the project
+          when a step names no run. These also apply to all of a customer&apos;s
+          runs together, and to the whole project, so a caller can&apos;t get
+          around them by starting a new run for every step. Leave them empty for
+          none.
+        </p>
+        <Field
+          name="breakerCustomerMaxWindowSpendUsd"
+          label="Spend in the window, per customer (USD)"
+          hint="Recorded spend plus holds of one customer, across their runs."
+          state={state}
+          decimal
+        />
+        <Field
+          name="breakerCustomerMaxWindowRequests"
+          label="Reservations in the window, per customer"
+          hint="Across all of one customer's runs."
+          state={state}
+        />
+        <Field
+          name="breakerProjectMaxWindowSpendUsd"
+          label="Spend in the window, whole project (USD)"
+          hint="Recorded spend plus holds across the project."
+          state={state}
+          decimal
+        />
+        <Field
+          name="breakerProjectMaxWindowRequests"
+          label="Reservations in the window, whole project"
+          hint="Across every run and customer of the project."
+          state={state}
+        />
+      </fieldset>
       <Field
         name="breakerCooldownSeconds"
         label="Cooldown (seconds)"

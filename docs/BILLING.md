@@ -54,9 +54,9 @@ A plan can also say how much a customer may use: `--usage-limit 50` caps the AI 
 
 ## Monthly charges
 
-On Vercel, `/api/cron/monthly-charges` can do this every day on its own: it charges last month to every customer on a plan, in every organization, then applies credit, recorded as a "scheduled job". See [Scheduled jobs on Vercel](DEPLOYMENT.md#scheduled-jobs-on-vercel). Invoicing through Stripe stays a step you take, so you review before anything is drafted.
+On Vercel, `/api/cron/monthly-charges` can do this every day on its own: it charges last month to every customer on a plan, in every organization, then applies credit, recorded as a "scheduled job". If one customer's charge fails with an error, the others are still charged; the response lists it under `failed` (with the organization, the customer ID and the error), it's logged, and the next day's run tries it again. See [Scheduled jobs on Vercel](DEPLOYMENT.md#scheduled-jobs-on-vercel). Invoicing through Stripe stays a step you take, so you review before anything is drafted.
 
-**Month end** on the dashboard (`/month-end`) runs the month's billing for admins in three steps, each safe to run again: charge a finished month (then apply credit), apply prepaid credit, and draft Stripe invoices. They do what `charge`, `apply-credits` and `stripe-invoice` do, and show the result for each customer. Drafting invoices needs `STRIPE_SECRET_KEY` in the app's environment, not just in `.env`.
+**Month end** on the dashboard (`/month-end`) runs the month's billing for admins in three steps, each safe to run again: charge a finished month (then apply credit), apply prepaid credit, and draft Stripe invoices. They do what `charge`, `apply-credits` and `stripe-invoice` do, and show the result for each customer. Drafting invoices needs `STRIPE_SECRET_KEY` in the app's environment, not just in `.env`. That key is the operator's one Stripe account, so on the dashboard only admins of the default organization can draft invoices; the server action checks this itself, before it reads anything about Stripe. Other organizations charge months, apply credit and keep their ledger as usual, and their page explains why the Stripe step isn't theirs. The `stripe-invoice` command is the operator's: it works for any organization with `--org <slug>`, because whoever can run it already holds the key.
 
 `npm run billing -- charge` posts a finished month's charges for each customer on a plan that month:
 
@@ -97,7 +97,7 @@ npm run billing -- stripe-invoice                    # every customer with entri
 npm run billing -- stripe-invoice --customer cus_42
 ```
 
-Each run creates a **draft** invoice in Stripe, in USD, for the customer's ledger entries that haven't been on one: plan fees, usage charges, adjustments, reversals and applied credit, one item each. You review and send it from the Stripe dashboard; nothing is sent or charged automatically. The customer is created in Stripe the first time, with their name, email and customer ID.
+Each run creates a **draft** invoice in Stripe, in USD, for the customer's ledger entries that haven't been on one: plan fees, usage charges, adjustments, reversals and applied credit, one item each. Payments received through Stripe are never invoiced: they settle the invoice they paid. You review and send it from the Stripe dashboard; nothing is sent or charged automatically. The customer is created in Stripe the first time, with their name, email and customer ID.
 
 **Each customer needs an email.** Stripe sends invoices by email, and refuses to create one for a customer without an address. Add it with the customer (`customer-add --email billing@acme.com`) or later (`npm run billing -- customer-email --customer cus_42 --email billing@acme.com`). A customer without one is skipped, with a message, before anything reaches Stripe. A changed email is given to Stripe with the next invoice, and every change is in the audit log.
 

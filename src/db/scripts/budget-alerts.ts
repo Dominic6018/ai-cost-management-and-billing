@@ -2,10 +2,7 @@ import "dotenv/config";
 import { parseArgs } from "node:util";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import {
-  configuredChannels,
-  parseAlertConfig,
-} from "@/lib/budget-notifications";
+import { parseAlertConfig } from "@/lib/budget-notifications";
 import { BUDGET_THRESHOLDS } from "@/lib/budget";
 import { parseEnv } from "@/lib/env";
 import {
@@ -13,7 +10,9 @@ import {
   runSpendSignalAlerts,
   type SignalResult,
 } from "../budget-notifications";
+import { alertRouting } from "../alert-routing";
 import { runCircuitAlerts } from "../circuit-alerts";
+import { organizations } from "../schema";
 import { runCustomerLimitAlerts } from "../customer-limit-alerts";
 
 /** One line describing a forecast or spike notification. */
@@ -45,7 +44,11 @@ retries.
 Options:
   --dry-run   Show what would be sent, without sending or recording it
 
-Environment (at least one destination):
+Each organization's alerts are also emailed to the accounts its admins
+choose on /team, from SMTP_URL and EMAIL_FROM (or the BUDGET_ALERT_ ones
+below). The destinations below get the default organization's alerts only.
+
+Environment (at least one destination, or alert recipients):
   BUDGET_ALERT_WEBHOOK_URL         POST a JSON event to this URL
   BUDGET_ALERT_WEBHOOK_SECRET      Sign it (HMAC-SHA256, 16+ characters)
   BUDGET_ALERT_SLACK_WEBHOOK_URL   A Slack incoming webhook URL
@@ -66,10 +69,6 @@ async function main() {
     return;
   }
   const config = parseAlertConfig(process.env);
-  const channels = configuredChannels(config);
-  if (channels.length === 0) {
-    throw new Error(`Set a webhook, Slack or email destination.\n\n${USAGE}`);
-  }
 
   const client = postgres(parseEnv().DATABASE_URL, {
     max: 1,
@@ -77,6 +76,26 @@ async function main() {
   });
   try {
     const db = drizzle(client);
+    const routing = await alertRouting(db, config);
+    if (!routing.any) {
+      throw new Error(
+        `Set a webhook, Slack or email destination, or a mail server for organizations' alert recipients.\n\n${USAGE}`,
+      );
+    }
+    if (values["dry-run"] && routing.recipients.size > 0) {
+      const slugs = new Map(
+        (
+          await db
+            .select({ id: organizations.id, slug: organizations.slug })
+            .from(organizations)
+        ).map((o) => [o.id, o.slug]),
+      );
+      for (const [organizationId, emails] of routing.recipients) {
+        console.log(
+          `team_email for ${slugs.get(organizationId) ?? organizationId}: ${emails.join(", ")}`,
+        );
+      }
+    }
     const options = { config, dryRun: values["dry-run"] };
     const results = await runBudgetAlerts(db, options);
     const signals = await runSpendSignalAlerts(db, options);
@@ -85,18 +104,18 @@ async function main() {
     for (const { alert, channel, outcome, error } of results) {
       const used = alert.usedPercent ?? "over a zero budget";
       console.log(
-        `${outcome.padEnd(12)} ${channel.padEnd(7)} ${alert.project.slug}: ${alert.thresholdPercent}% threshold, ${used} of $${alert.budgetUsd}${error ? ` (${error})` : ""}`,
+        `${outcome.padEnd(12)} ${channel.padEnd(10)} ${alert.project.slug}: ${alert.thresholdPercent}% threshold, ${used} of $${alert.budgetUsd}${error ? ` (${error})` : ""}`,
       );
     }
     for (const signal of signals) {
       const { channel, outcome, error } = signal;
       console.log(
-        `${outcome.padEnd(12)} ${channel.padEnd(7)} ${signal.alert.project.slug}: ${describeSignal(signal)}${error ? ` (${error})` : ""}`,
+        `${outcome.padEnd(12)} ${channel.padEnd(10)} ${signal.alert.project.slug}: ${describeSignal(signal)}${error ? ` (${error})` : ""}`,
       );
     }
     for (const { alert, channel, outcome, error } of limits) {
       console.log(
-        `${outcome.padEnd(12)} ${channel.padEnd(7)} customer ${alert.customer.externalId}: ${alert.thresholdPercent}% of the ${alert.plan.slug} plan's usage limit, ${alert.usedPercent} of $${alert.limitUsd}${error ? ` (${error})` : ""}`,
+        `${outcome.padEnd(12)} ${channel.padEnd(10)} customer ${alert.customer.externalId}: ${alert.thresholdPercent}% of the ${alert.plan.slug} plan's usage limit, ${alert.usedPercent} of $${alert.limitUsd}${error ? ` (${error})` : ""}`,
       );
     }
     for (const { alert, channel, outcome, error } of circuits) {
@@ -106,7 +125,7 @@ async function main() {
           ? "whole project"
           : `${breaker.scope} ${breaker.scopeKey}`;
       console.log(
-        `${outcome.padEnd(12)} ${channel.padEnd(7)} ${project.slug}: circuit breaker opened for ${scope} (${breaker.reasons.join(", ")})${error ? ` (${error})` : ""}`,
+        `${outcome.padEnd(12)} ${channel.padEnd(10)} ${project.slug}: circuit breaker opened for ${scope} (${breaker.reasons.join(", ")})${error ? ` (${error})` : ""}`,
       );
     }
     const all = [...results, ...signals, ...limits, ...circuits];

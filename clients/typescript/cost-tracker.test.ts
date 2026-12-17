@@ -946,6 +946,32 @@ describe("reserveBudget and releaseBudget", () => {
     expect(result.reservation).toBeNull();
   });
 
+  it("returns the circuit breaker that refused it", async () => {
+    const circuit = {
+      scope: "customer",
+      key: "cus_1",
+      mode: "enforce",
+      state: "open",
+      tripped: ["window_requests"],
+      retryAt: "2026-11-14T12:10:00.000Z",
+    } as const;
+    const { tracker } = setup([
+      Response.json({
+        ...answer,
+        allowed: false,
+        reasons: ["circuit_open"],
+        reservation: null,
+        circuit,
+      }),
+    ]);
+    const result = await tracker.reserveBudget({
+      reservationId: "s",
+      estimatedCostUsd: "0.10",
+    });
+    expect(result.reasons).toEqual(["circuit_open"]);
+    expect(result.circuit).toEqual(circuit);
+  });
+
   it("retries a reservation, since its id makes that safe", async () => {
     const { tracker, fetch } = setup([
       failed(503, "unavailable"),

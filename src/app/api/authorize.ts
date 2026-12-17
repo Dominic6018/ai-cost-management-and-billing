@@ -8,6 +8,11 @@ export interface ApiKeyDeps {
   authenticate: (apiKey: string) => Promise<AuthenticateResult>;
   /** Counts a rejected key from this client IP against its rate limit. */
   recordAuthFailure: (clientIp: string) => Promise<RateLimitResult>;
+  /**
+   * Counts a request made with a valid key against that key's limit;
+   * null when there's no limit.
+   */
+  recordKeyRequest?: (apiKeyId: string) => Promise<RateLimitResult | null>;
   now?: () => Date;
 }
 
@@ -23,10 +28,27 @@ export function errorResponse(
   return Response.json({ error: { code, message, ...extra } }, { status });
 }
 
+/** A 429 saying when to retry, in the body and in Retry-After. */
+function rateLimited(
+  resetAt: Date,
+  deps: Pick<ApiKeyDeps, "now">,
+  what: string,
+): Response {
+  const retryAfter = retryAfterSeconds(resetAt, deps.now?.() ?? new Date());
+  const response = errorResponse(
+    429,
+    "rate_limited",
+    `${what}. Retry in ${retryAfter} seconds.`,
+  );
+  response.headers.set("Retry-After", String(retryAfter));
+  return response;
+}
+
 /**
  * Checks the request's `Authorization: Bearer <key>` and that the key has
  * `scope`. On failure, returns the 401, the 429 once this client IP has
- * sent too many invalid keys, or a 403 for a valid key of the other scope.
+ * sent too many invalid keys or the key has made too many requests, or a
+ * 403 for a valid key of the other scope.
  */
 export async function authorizeApiKey(
   request: Request,
@@ -38,7 +60,20 @@ export async function authorizeApiKey(
     ? await deps.authenticate(apiKey)
     : ({ ok: false } as const);
   if (auth.ok) {
-    if (auth.scope === scope) return { ok: true, projectId: auth.projectId };
+    if (auth.scope === scope) {
+      const limit = await deps.recordKeyRequest?.(auth.apiKeyId);
+      if (limit?.limited) {
+        return {
+          ok: false,
+          response: rateLimited(
+            limit.resetAt,
+            deps,
+            "Too many requests with this API key",
+          ),
+        };
+      }
+      return { ok: true, projectId: auth.projectId };
+    }
     // A genuine key used in the wrong place: not a guess, so not counted.
     return {
       ok: false,
@@ -57,17 +92,14 @@ export async function authorizeApiKey(
   if (apiKey) {
     const limit = await deps.recordAuthFailure(clientIp(request.headers));
     if (limit.limited) {
-      const retryAfter = retryAfterSeconds(
-        limit.resetAt,
-        deps.now?.() ?? new Date(),
-      );
-      const response = errorResponse(
-        429,
-        "rate_limited",
-        `Too many invalid API keys from this address. Retry in ${retryAfter} seconds.`,
-      );
-      response.headers.set("Retry-After", String(retryAfter));
-      return { ok: false, response };
+      return {
+        ok: false,
+        response: rateLimited(
+          limit.resetAt,
+          deps,
+          "Too many invalid API keys from this address",
+        ),
+      };
     }
   }
   const response = errorResponse(
