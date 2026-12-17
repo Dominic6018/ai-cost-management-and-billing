@@ -302,7 +302,7 @@ npm run user -- set-org --email someone@example.com --org acme   # move an accou
 npm run org -- list                                              # with account and project counts
 ```
 
-Prices are shared by the whole install, so only the install's owners, the admins of the default organization, can change them. Admins of other organizations can read prices but not who added them. Scheduled budget notifications cover every organization and go to the install's one set of destinations. Project slugs are unique within an organization, so two organizations can each have a `web-app`; when they do, `npm run api-key -- create` needs `--org <slug>` to know which. Changes made from the command line to an account or API key are logged in that account's or project's organization.
+Prices are shared by the whole install, so only the install's owners, the admins of the default organization, can change them. The same goes for drafting invoices in the install's Stripe account from `/month-end`. Admins of other organizations can read prices but not who added them. Scheduled budget notifications cover every organization and go to the install's one set of destinations. Project slugs are unique within an organization, so two organizations can each have a `web-app`; when they do, `npm run api-key -- create` needs `--org <slug>` to know which. Changes made from the command line to an account or API key are logged in that account's or project's organization.
 
 ### Why spend changed
 
@@ -352,7 +352,7 @@ Tokens are repriced by kind at each model's standard rates, without long-prompt 
 
 ### Month end
 
-`/month-end` runs a month's billing in three steps, for admins: **charge** a finished month (last month or the two before) to every customer on a plan that month, then apply their credit; **apply prepaid credit** for everyone who owes something; and **draft invoices in Stripe** for every entry not yet on one. Each shows what it did for every customer, and each is safe to run again: a month is charged once per customer, usage recorded after it was charged is billed once as a true-up, and an entry goes on one invoice. Charged months whose usage grew since are listed above the steps. A customer with unpriced usage is held back rather than billed short. The Stripe step needs `STRIPE_SECRET_KEY` in the app's environment; without it, the page says how to set it up. Everyone can read the page; only admins see the buttons.
+`/month-end` runs a month's billing in three steps, for admins: **charge** a finished month (last month or the two before) to every customer on a plan that month, then apply their credit; **apply prepaid credit** for everyone who owes something; and **draft invoices in Stripe** for every entry not yet on one. Each shows what it did for every customer, and each is safe to run again: a month is charged once per customer, usage recorded after it was charged is billed once as a true-up, and an entry goes on one invoice. Charged months whose usage grew since are listed above the steps. A customer with unpriced usage is held back rather than billed short. The Stripe step uses the installation's own Stripe account, so only admins of the default organization can run it; other organizations see why instead. It needs `STRIPE_SECRET_KEY` in the app's environment; without it, the page says how to set it up. Everyone can read the page; only admins see the buttons.
 
 ### Plans
 

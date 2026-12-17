@@ -65,7 +65,7 @@ OpenTelemetry traces (`/api/otel/v1/traces`) are turned into the same usage reco
 
 ## Who can see what
 
-- **Organizations** keep tenants apart. Projects, accounts, billing customers, the audit log and links all belong to one organization. Billing tables use foreign keys that include the organization, so a row can't point at another organization's customer. The one install-wide thing is the price list, which only admins of the default organization can change.
+- **Organizations** keep tenants apart. Projects, accounts, billing customers, the audit log and links all belong to one organization. Billing tables use foreign keys that include the organization, so a row can't point at another organization's customer. The install-wide things are the price list and the Stripe account, which only admins of the default organization can change or draft invoices in. Other organizations still charge and credit their own customers.
 - **Accounts** sign in with a password, or with OpenID Connect by verified email. A session is a random token in an `httpOnly` cookie. Only its hash is stored, and it lasts 30 days. Signing out, or `npm run user -- revoke-sessions`, deletes it on the server.
 - **Roles** (`src/lib/roles.ts`): every role can read the dashboard. Members also manage projects and budgets. Admins also manage API keys, accounts, invitations, portal links and the audit log, and an organization always keeps at least one admin.
 - **API keys** belong to one project and have one scope: `ingest` or `read`.
