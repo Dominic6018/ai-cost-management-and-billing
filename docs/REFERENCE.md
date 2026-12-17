@@ -482,17 +482,17 @@ Cached and cache-write tokens are part of `inputTokens`, so together they can't 
 
 **Retries are safe when you send `requestId`** (the provider's request ID, such as OpenAI's `x-request-id`). Repeating a request returns the original event with status 200 instead of storing it twice. The stored cost is kept, even if prices have changed since. The retry must come from the same project and have the same `model`, token counts and units. `occurredAt`, `metadata` and attribution aren't compared. Otherwise it gets a 409. Events without a `requestId` are always stored.
 
-| Status | `error.code`          | Meaning                                                                                 |
-| ------ | --------------------- | --------------------------------------------------------------------------------------- |
-| 201    |                       | Stored; the body is `{ "event": { ..., "costUsd": "0.006000" }, "replayed": false }`    |
-| 200    |                       | Retry of a stored request; returns the original event with `"replayed": true`           |
-| 400    | `invalid_json`        | Body isn't valid JSON                                                                   |
-| 400    | `invalid_payload`     | Validation failed; see `error.fieldErrors`                                              |
-| 401    | `unauthorized`        | Missing, malformed, unknown or revoked API key                                          |
-| 404    | `project_not_found`   | The key's project no longer exists                                                      |
-| 409    | `request_id_conflict` | This `provider` and `requestId` were already used in this project for different usage   |
-| 413    | `payload_too_large`   | Body is over 64 KB                                                                      |
-| 429    | `rate_limited`        | Over 30 invalid API keys from this IP in 15 minutes; wait for the `Retry-After` seconds |
+| Status | `error.code`          | Meaning                                                                                                                                                               |
+| ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 201    |                       | Stored; the body is `{ "event": { ..., "costUsd": "0.006000" }, "replayed": false }`                                                                                  |
+| 200    |                       | Retry of a stored request; returns the original event with `"replayed": true`                                                                                         |
+| 400    | `invalid_json`        | Body isn't valid JSON                                                                                                                                                 |
+| 400    | `invalid_payload`     | Validation failed; see `error.fieldErrors`                                                                                                                            |
+| 401    | `unauthorized`        | Missing, malformed, unknown or revoked API key                                                                                                                        |
+| 404    | `project_not_found`   | The key's project no longer exists                                                                                                                                    |
+| 409    | `request_id_conflict` | This `provider` and `requestId` were already used in this project for different usage                                                                                 |
+| 413    | `payload_too_large`   | Body is over 64 KB                                                                                                                                                    |
+| 429    | `rate_limited`        | Over 30 invalid API keys from this IP in 15 minutes, or this key over its requests a minute (`API_KEY_RATE_LIMIT`, default 1,200); wait for the `Retry-After` seconds |
 
 ### Ingestion health
 

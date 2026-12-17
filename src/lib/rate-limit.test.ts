@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  apiKeyRequestRule,
+  DEFAULT_API_KEY_RATE_LIMIT,
   clientIp,
   RATE_LIMITS,
   rateLimitKey,
@@ -52,5 +54,28 @@ describe("retryAfterSeconds", () => {
   it("is never less than one second", () => {
     expect(retryAfterSeconds(now, now)).toBe(1);
     expect(retryAfterSeconds(new Date(now.getTime() - 5_000), now)).toBe(1);
+  });
+});
+
+describe("apiKeyRequestRule", () => {
+  it("allows a default number of requests a minute per key", () => {
+    expect(apiKeyRequestRule({})).toEqual({
+      scope: "api-key:requests",
+      limit: DEFAULT_API_KEY_RATE_LIMIT,
+      windowMs: 60_000,
+    });
+    expect(DEFAULT_API_KEY_RATE_LIMIT).toBe(1200);
+  });
+
+  it("reads API_KEY_RATE_LIMIT, where 0 turns it off", () => {
+    expect(apiKeyRequestRule({ API_KEY_RATE_LIMIT: " 30 " })?.limit).toBe(30);
+    expect(apiKeyRequestRule({ API_KEY_RATE_LIMIT: "" })?.limit).toBe(1200);
+    expect(apiKeyRequestRule({ API_KEY_RATE_LIMIT: "0" })).toBeNull();
+  });
+
+  it.each(["-1", "1.5", "lots"])("rejects %j", (value) => {
+    expect(() => apiKeyRequestRule({ API_KEY_RATE_LIMIT: value })).toThrow(
+      /API_KEY_RATE_LIMIT/,
+    );
   });
 });
