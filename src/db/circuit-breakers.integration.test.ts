@@ -394,6 +394,145 @@ describe("circuit breaker", () => {
     expect(next.ok && next.decision.allowed).toBe(true);
   });
 
+  describe("across runs", () => {
+    // The reported case: a limit of 5 requests and $1 per window, and 50
+    // steps of $0.15 that each name a new run.
+    const freshRuns = (id: string, ids: { customerId?: string }, n = 50) =>
+      (async () => {
+        const results = [];
+        for (let i = 0; i < n; i++) {
+          results.push(
+            await reserveBudget(
+              db,
+              id,
+              step(
+                `fresh-${i}`,
+                { runId: `r-${i}-${randomUUID()}`, ...ids },
+                "0.15",
+              ),
+            ),
+          );
+        }
+        return results;
+      })();
+    const allowed = (results: Awaited<ReturnType<typeof reserveBudget>>[]) =>
+      results.filter((r) => r.ok && r.decision.allowed).length;
+    const base = {
+      breakerMaxWindowRequests: 5,
+      breakerMaxWindowSpendUsd: "1.00",
+    };
+
+    it("stops new runs at the customer's limit", async () => {
+      const id = await project({
+        ...base,
+        breakerCustomerMaxWindowRequests: 5,
+      });
+      const results = await freshRuns(id, { customerId: "cus_many" });
+      expect(allowed(results)).toBe(5);
+      const refused = results[5];
+      expect(refused.ok && refused.decision.reasons).toEqual(["circuit_open"]);
+      expect(refused.ok && refused.decision.circuit).toMatchObject({
+        scope: "customer",
+        key: "cus_many",
+        state: "open",
+      });
+      // Another customer of the project isn't affected.
+      const other = await reserveBudget(
+        db,
+        id,
+        step("other", { runId: "o1", customerId: "cus_other" }, "0.15"),
+      );
+      expect(other.ok && other.decision.allowed).toBe(true);
+    });
+
+    it("stops new runs at the project's spend limit", async () => {
+      const id = await project({
+        ...base,
+        breakerProjectMaxWindowSpendUsd: "1.00",
+      });
+      const results = await freshRuns(id, {});
+      // $0.15 a step: six fit in $1.00, the seventh would pass it.
+      expect(allowed(results)).toBe(6);
+      const refused = results[6];
+      expect(refused.ok && refused.decision.circuit).toMatchObject({
+        scope: "project",
+        key: "",
+        state: "open",
+        tripped: ["window_spend"],
+      });
+    });
+
+    it("behaves as before without the new limits", async () => {
+      const id = await project(base);
+      expect(allowed(await freshRuns(id, { customerId: "cus_free" }))).toBe(50);
+      expect(await breakerOf(id)).toEqual([]);
+    });
+
+    it("holds the project's limit under concurrent requests", async () => {
+      const id = await project({ breakerProjectMaxWindowRequests: 5 });
+      const results = await Promise.all(
+        Array.from({ length: 30 }, (_, i) =>
+          reserveBudget(db, id, step(`c-${i}`, { runId: `cr-${i}` })),
+        ),
+      );
+      expect(allowed(results)).toBe(5);
+      const rows = await breakerOf(id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ scope: "project", trips: 1 });
+    });
+
+    it("refuses nothing in monitor mode, but records the trip", async () => {
+      const id = await project({
+        breakerMode: "monitor",
+        breakerCustomerMaxWindowRequests: 2,
+      });
+      const results = await freshRuns(id, { customerId: "cus_watch" }, 4);
+      expect(allowed(results)).toBe(4);
+      const [row] = await breakerOf(id);
+      expect(row).toMatchObject({
+        scope: "customer",
+        scopeKey: "cus_watch",
+        mode: "monitor",
+        state: "open",
+      });
+    });
+
+    it("doesn't use up one scope's probe when another refuses", async () => {
+      const t0 = new Date(Date.now() - 20 * 60_000);
+      const at = (s: number) => new Date(t0.getTime() + s * 1000);
+      const id = await project({
+        breakerMaxWindowRequests: 1,
+        breakerProjectMaxWindowRequests: 3,
+      });
+      const run = { runId: "probe-run" };
+      // A 60-second window and cooldown. The run trips at its second step.
+      await reserveBudget(db, id, step("p1", run), at(0));
+      const tripped = await reserveBudget(db, id, step("p2", run), at(1));
+      expect(tripped.ok && tripped.decision.circuit?.scope).toBe("run");
+      // Other runs fill the project's window, then trip it.
+      await reserveBudget(db, id, step("q1", { runId: "q1" }), at(2));
+      await reserveBudget(db, id, step("q2", { runId: "q2" }), at(3));
+      const full = await reserveBudget(
+        db,
+        id,
+        step("q3", { runId: "q3" }),
+        at(4),
+      );
+      expect(full.ok && full.decision.circuit?.scope).toBe("project");
+
+      // After the cooldown the run would let a probe through, but the
+      // project is still open: refused, and no hold is made.
+      const blocked = await reserveBudget(db, id, step("p3", run), at(62));
+      expect(blocked.ok && blocked.decision.reasons).toEqual(["circuit_open"]);
+      expect(blocked.ok && blocked.reservation).toBeNull();
+      // Once the project's cooldown is over too, the run's probe is still
+      // there to use.
+      const probe = await reserveBudget(db, id, step("p4", run), at(66));
+      expect(probe.ok && probe.decision.allowed).toBe(true);
+      expect(probe.ok && probe.reservation).not.toBeNull();
+    });
+  });
+
   it("saves its settings, audited, in the admin's organization only", async () => {
     const id = await project({ breakerMode: "off" });
     const values = {
@@ -403,6 +542,10 @@ describe("circuit breaker", () => {
       breakerMaxWindowRequests: null,
       breakerMaxStepUsd: null,
       breakerCooldownSeconds: 900,
+      breakerCustomerMaxWindowSpendUsd: null,
+      breakerCustomerMaxWindowRequests: null,
+      breakerProjectMaxWindowSpendUsd: null,
+      breakerProjectMaxWindowRequests: null,
     };
     const elsewhere = { organizationId: randomUUID() };
     expect(
