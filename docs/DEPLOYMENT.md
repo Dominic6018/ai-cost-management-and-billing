@@ -102,6 +102,8 @@ docker compose exec -T db pg_dump -U cost_tracker cost_tracker > backup-$(date +
 
 Run migrations before deploying a version that needs them, and keep the direct connection string out of the app's environment.
 
+The migration that adds the monthly spend rollups (`usage_spend_rollups`) totals all existing usage once. While it does, new usage waits rather than being lost, and reads carry on; on a large usage table, run it at a quiet time. Afterwards `npm run rollup:check` should report no differences.
+
 ### Scheduled jobs on Vercel
 
 `vercel.json` has Vercel Cron call two endpoints every day, on the production deployment:
