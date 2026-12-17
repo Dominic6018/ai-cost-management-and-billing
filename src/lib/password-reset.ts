@@ -5,7 +5,7 @@
  */
 
 import { z } from "zod";
-import { isSmtpUrl } from "./budget-notifications";
+import { emailSender } from "./budget-notifications";
 import type { EmailConfig, EmailContent } from "./email";
 import { parseAcceptForm } from "./invitations";
 import {
@@ -48,13 +48,7 @@ export const parseNewPasswordForm = parseAcceptForm;
 export function resetEmailConfig(
   env: Record<string, string | undefined>,
 ): Omit<EmailConfig, "to"> | null {
-  const pick = (own: string, fallback: string) =>
-    env[own]?.trim() || env[fallback]?.trim() || "";
-  const smtpUrl = pick("SMTP_URL", "BUDGET_ALERT_SMTP_URL");
-  const from = pick("EMAIL_FROM", "BUDGET_ALERT_EMAIL_FROM");
-  if (!smtpUrl || !from) return null;
-  if (!isSmtpUrl(smtpUrl) || !z.email().safeParse(from).success) return null;
-  return { smtpUrl, from };
+  return emailSender(env);
 }
 
 export function resetEmail(url: string): EmailContent {

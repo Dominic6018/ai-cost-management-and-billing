@@ -5,7 +5,9 @@ import {
   budgetEmail,
   configuredChannels,
   deliverAlert,
+  emailSender,
   parseAlertConfig,
+  postToChannel,
   planBudgetAlerts,
   signWebhook,
   slackPayload,
@@ -281,8 +283,27 @@ describe("email", () => {
 
   it("reads the destination, with a list of recipients", () => {
     const config = parseAlertConfig(smtp);
-    expect(config).toEqual({ email });
+    // The same mail server also sends organizations' alert recipients.
+    expect(config).toEqual({
+      email,
+      sender: { smtpUrl: email.smtpUrl, from: email.from },
+    });
     expect(configuredChannels(config)).toEqual(["email"]);
+  });
+
+  it("uses SMTP_URL and EMAIL_FROM for alert recipients when set", () => {
+    expect(
+      parseAlertConfig({
+        SMTP_URL: "smtps://u:p@mail.example.com:465",
+        EMAIL_FROM: "team@example.com",
+      }),
+    ).toEqual({
+      sender: {
+        smtpUrl: "smtps://u:p@mail.example.com:465",
+        from: "team@example.com",
+      },
+    });
+    expect(parseAlertConfig({})).toEqual({});
   });
 
   it.each([
@@ -376,5 +397,69 @@ describe("email", () => {
       ok: false,
       error: "email isn't configured",
     });
+  });
+});
+
+describe("team_email", () => {
+  const message = {
+    event: "budget.threshold_reached",
+    webhookBody: {},
+    slackBody: { text: "" },
+    email: { subject: "Subject", text: "Text" },
+  };
+  const sender = { smtpUrl: "smtp://mail.example.com", from: "a@example.com" };
+
+  it("sends one email to the organization's recipients", async () => {
+    const sendEmail = vi.fn(async () => ({ rejected: [] as string[] }));
+    const result = await postToChannel(
+      "team_email",
+      {
+        sender,
+        teamEmail: { ...sender, to: ["x@example.com", "y@example.com"] },
+      },
+      message,
+      { sendEmail },
+    );
+    expect(result).toEqual({ ok: true });
+    expect(sendEmail).toHaveBeenCalledWith(
+      { ...sender, to: ["x@example.com", "y@example.com"] },
+      message.email,
+    );
+  });
+
+  it("fails without recipients, and never uses the installation's email list", async () => {
+    const sendEmail = vi.fn(async () => ({ rejected: [] as string[] }));
+    const result = await postToChannel(
+      "team_email",
+      { sender, email: { ...sender, to: ["operator@example.com"] } },
+      message,
+      { sendEmail },
+    );
+    expect(result).toEqual({ ok: false, error: "team_email isn't configured" });
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("isn't one of the installation's own channels", () => {
+    expect(
+      configuredChannels({
+        sender,
+        teamEmail: { ...sender, to: ["x@example.com"] },
+      }),
+    ).toEqual([]);
+  });
+
+  it("reads the sender like password resets, turning email off for a bad value", () => {
+    expect(
+      emailSender({
+        BUDGET_ALERT_SMTP_URL: "smtp://mail.example.com",
+        BUDGET_ALERT_EMAIL_FROM: "a@example.com",
+      }),
+    ).toEqual(sender);
+    expect(
+      emailSender({
+        SMTP_URL: "https://mail.example.com",
+        EMAIL_FROM: "a@example.com",
+      }),
+    ).toBeNull();
   });
 });

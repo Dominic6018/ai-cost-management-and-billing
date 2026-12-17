@@ -85,9 +85,33 @@ const configSchema = z.object({
 });
 
 export interface AlertConfig {
+  /** The installation's own destinations, for the default organization. */
   webhook?: { url: string; secret?: string };
   slack?: { url: string };
   email?: EmailConfig;
+  /** The mail server and sender for organizations' alert recipients. */
+  sender?: Omit<EmailConfig, "to">;
+  /** One organization's recipients, set per alert by the routing. */
+  teamEmail?: EmailConfig;
+}
+
+/**
+ * The installation's mail server and sender: SMTP_URL and EMAIL_FROM, or
+ * else BUDGET_ALERT_SMTP_URL and BUDGET_ALERT_EMAIL_FROM, so a mail server
+ * set up once serves alerts and password resets. Null when neither is
+ * complete, or when a value isn't valid, so a mistake turns email off
+ * rather than breaking a page.
+ */
+export function emailSender(
+  env: Record<string, string | undefined>,
+): Omit<EmailConfig, "to"> | null {
+  const pick = (own: string, fallback: string) =>
+    env[own]?.trim() || env[fallback]?.trim() || "";
+  const smtpUrl = pick("SMTP_URL", "BUDGET_ALERT_SMTP_URL");
+  const from = pick("EMAIL_FROM", "BUDGET_ALERT_EMAIL_FROM");
+  if (!smtpUrl || !from) return null;
+  if (!isSmtpUrl(smtpUrl) || !z.email().safeParse(from).success) return null;
+  return { smtpUrl, from };
 }
 
 /**
@@ -126,7 +150,9 @@ export function parseAlertConfig(
       "Set BUDGET_ALERT_SMTP_URL, BUDGET_ALERT_EMAIL_FROM and BUDGET_ALERT_EMAIL_TO together",
     );
   }
+  const sender = emailSender(source);
   return {
+    ...(sender && { sender }),
     ...(env.BUDGET_ALERT_WEBHOOK_URL && {
       webhook: {
         url: env.BUDGET_ALERT_WEBHOOK_URL,
@@ -150,6 +176,7 @@ export function parseAlertConfig(
   };
 }
 
+/** The installation's own destinations that are set up. */
 export function configuredChannels(config: AlertConfig): AlertChannel[] {
   const channels: AlertChannel[] = [];
   if (config.webhook) channels.push("webhook");
@@ -373,14 +400,11 @@ export async function postToChannel(
   message: ChannelMessage,
   options: DeliveryOptions = {},
 ): Promise<DeliveryResult> {
-  if (channel === "email") {
-    return config.email
-      ? deliverEmail(
-          config.email,
-          message.email,
-          options.sendEmail ?? sendEmail,
-        )
-      : { ok: false, error: "email isn't configured" };
+  if (channel === "email" || channel === "team_email") {
+    const target = channel === "email" ? config.email : config.teamEmail;
+    return target && target.to.length > 0
+      ? deliverEmail(target, message.email, options.sendEmail ?? sendEmail)
+      : { ok: false, error: `${channel} isn't configured` };
   }
 
   const fetchImpl = options.fetch ?? globalThis.fetch;

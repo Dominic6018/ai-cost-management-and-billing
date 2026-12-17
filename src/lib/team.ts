@@ -35,6 +35,15 @@ export const TEAM_STATUS_MESSAGES = {
     tone: "ok",
     text: "Invitation revoked. Its link no longer works.",
   },
+  alerts_saved: { tone: "ok", text: "Alert recipients saved." },
+  alerts_not_in_organization: {
+    tone: "error",
+    text: "Alert emails can only go to accounts in your organization. Nothing was changed.",
+  },
+  alerts_too_many: {
+    tone: "error",
+    text: "Choose at most 50 accounts for alert emails. Nothing was changed.",
+  },
 } as const satisfies Record<string, { tone: "ok" | "error"; text: string }>;
 
 export type TeamStatus = keyof typeof TEAM_STATUS_MESSAGES;

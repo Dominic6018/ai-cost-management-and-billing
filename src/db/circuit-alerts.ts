@@ -1,7 +1,6 @@
 import { and, eq, isNull, ne } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
-  configuredChannels,
   emailMessage,
   postToChannel,
   slackEscape,
@@ -10,6 +9,7 @@ import {
 } from "@/lib/budget-notifications";
 import type { AlertChannel } from "./schema";
 import { circuitBreakers, projects, type CircuitBreaker } from "./schema";
+import { alertRouting } from "./alert-routing";
 
 type Database = Pick<PgDatabase<PgQueryResultHKT>, "select" | "update">;
 
@@ -77,22 +77,23 @@ export function circuitMessage(alert: CircuitAlert, now: Date) {
 
 /**
  * Tells admins about breakers that opened since they were last told: each
- * opening once, to every configured channel. The opening is claimed
- * before sending, and released if every channel failed, so the next run
- * retries it. Covers every organization, like the other alerts.
+ * opening once, to each of its project's organization's channels (see
+ * alertRouting). The opening is claimed before sending, and released if
+ * every channel failed, so the next run retries it.
  */
 export async function runCircuitAlerts(
   db: Database,
   options: DeliveryOptions & { config: AlertConfig; dryRun?: boolean },
 ): Promise<CircuitAlertResult[]> {
   const now = options.now ?? new Date();
-  const channels = configuredChannels(options.config);
-  if (channels.length === 0) return [];
+  const routing = await alertRouting(db, options.config);
+  if (!routing.any) return [];
 
   const rows = await db
     .select({
       breaker: circuitBreakers,
       project: { id: projects.id, name: projects.name, slug: projects.slug },
+      organizationId: projects.organizationId,
     })
     .from(circuitBreakers)
     .innerJoin(projects, eq(projects.id, circuitBreakers.projectId))
@@ -104,7 +105,11 @@ export async function runCircuitAlerts(
     );
 
   const results: CircuitAlertResult[] = [];
-  for (const alert of rows) {
+  for (const { organizationId, ...alert } of rows) {
+    const channels = routing.channels(organizationId);
+    const config = routing.config(organizationId);
+    // Nowhere to send it: leave it unclaimed.
+    if (channels.length === 0) continue;
     if (options.dryRun) {
       for (const channel of channels) {
         results.push({ alert, channel, outcome: "would_send" });
@@ -127,7 +132,7 @@ export async function runCircuitAlerts(
     const message = circuitMessage(alert, now);
     let delivered = false;
     for (const channel of channels) {
-      const delivery = await postToChannel(channel, options.config, message, {
+      const delivery = await postToChannel(channel, config, message, {
         ...options,
         now,
       });

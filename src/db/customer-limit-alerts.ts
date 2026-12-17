@@ -1,6 +1,7 @@
 import { and, eq, gt, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import { alertPeriod, configuredChannels } from "@/lib/budget-notifications";
+import { alertPeriod } from "@/lib/budget-notifications";
+import { alertRouting } from "./alert-routing";
 import {
   deliverCustomerLimitAlert,
   planCustomerLimitAlerts,
@@ -94,7 +95,8 @@ export interface CustomerLimitResult {
 }
 
 /**
- * Tells the operator, on each configured channel, when a customer reaches
+ * Tells the customer's organization, on each of its channels (see
+ * alertRouting), when a customer reaches
  * 80% of their plan's monthly usage limit and when they reach it: once per
  * customer, month, threshold and channel. Claimed before sending, so
  * overlapping runs don't both send, and released if delivery fails, so
@@ -105,8 +107,8 @@ export async function runCustomerLimitAlerts(
   options: RunBudgetAlertsOptions,
 ): Promise<CustomerLimitResult[]> {
   const now = options.now ?? new Date();
-  const channels = configuredChannels(options.config);
-  if (channels.length === 0) return [];
+  const routing = await alertRouting(db, options.config);
+  if (!routing.any) return [];
   const alerts = planCustomerLimitAlerts(
     await customerLimitUsage(db, now),
     now,
@@ -132,7 +134,9 @@ export async function runCustomerLimitAlerts(
 
   const results: CustomerLimitResult[] = [];
   for (const alert of alerts) {
-    for (const channel of channels) {
+    const { organizationId } = alert.customer;
+    const config = routing.config(organizationId);
+    for (const channel of routing.channels(organizationId)) {
       if (alreadySent(alert, channel)) {
         results.push({ alert, channel, outcome: "already_sent" });
         continue;
@@ -158,12 +162,11 @@ export async function runCustomerLimitAlerts(
         results.push({ alert, channel, outcome: "already_sent" });
         continue;
       }
-      const delivery = await deliverCustomerLimitAlert(
-        alert,
-        channel,
-        options.config,
-        { fetch: options.fetch, sendEmail: options.sendEmail, now },
-      );
+      const delivery = await deliverCustomerLimitAlert(alert, channel, config, {
+        fetch: options.fetch,
+        sendEmail: options.sendEmail,
+        now,
+      });
       if (delivery.ok) {
         results.push({
           alert,
