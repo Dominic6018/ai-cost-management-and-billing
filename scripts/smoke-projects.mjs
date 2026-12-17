@@ -1524,6 +1524,11 @@ if (process.env.SMOKE_OTHER_ORG_EMAIL) {
     "GET /reconciliation from another organization",
   );
   assert.equal(new URL(bills.location, base).pathname, "/no-access");
+  // So is the Stripe account: month end says why it can't draft invoices.
+  const otherMonthEnd = await page("/month-end");
+  assert.equal(otherMonthEnd.status, 200);
+  assert.match(otherMonthEnd.html, /data-testid="stripe-install-only"/);
+  assert.doesNotMatch(otherMonthEnd.html, /Create draft invoices/);
 
   const csv = await page("/usage/export");
   assert.equal(csv.status, 200);

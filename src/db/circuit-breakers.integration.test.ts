@@ -126,6 +126,22 @@ const breakerOf = async (projectId: string) =>
     .from(circuitBreakers)
     .where(eq(circuitBreakers.projectId, projectId));
 
+/** Resolves with the promise, or rejects if it takes longer than `ms`. */
+function within<T>(ms: number, promise: Promise<T>): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`still waiting after ${ms} ms`)), ms),
+    ),
+  ]);
+}
+
+/** Thrown to roll back a test's transaction once it has checked what it needs. */
+class Rollback extends Error {}
+const rolledBack = (error: unknown) => {
+  if (!(error instanceof Rollback)) throw error;
+};
+
 describe("circuit breaker", () => {
   it("stops a runaway agent long before its budget is gone", async () => {
     // $1 a minute per run; the month allows $100.
@@ -531,6 +547,137 @@ describe("circuit breaker", () => {
       expect(probe.ok && probe.decision.allowed).toBe(true);
       expect(probe.ok && probe.reservation).not.toBeNull();
     });
+  });
+
+  describe("alerts", () => {
+    /** A webhook destination that records what it's sent, or fails. */
+    const destination = (fail = () => false) => {
+      const sent: string[] = [];
+      return {
+        sent,
+        options: {
+          config: { webhook: { url: "https://hooks.example.com/x" } },
+          fetch: (async (_url: string, init?: RequestInit) => {
+            if (fail()) return new Response("down", { status: 503 });
+            sent.push(String(init?.body));
+            return new Response("ok");
+          }) as typeof fetch,
+        },
+      };
+    };
+    const sentFor = (
+      results: Awaited<ReturnType<typeof runCircuitAlerts>>,
+      breakerId: string,
+    ) =>
+      results
+        .filter((r) => r.alert.breaker.id === breakerId)
+        .map((r) => r.outcome);
+    const trip = async (customerId: string) => {
+      const id = await project({ breakerMaxStepUsd: "0.50" });
+      const result = await reserveBudget(
+        db,
+        id,
+        step(`t-${customerId}`, { customerId }, "1.00"),
+      );
+      const [row] = await breakerOf(id);
+      return { id, result, row };
+    };
+
+    it("says when a reservation opened a breaker, for an alert at once", async () => {
+      const { id, result } = await trip("cus_now");
+      expect(result.ok && result.breakerOpened).toBe(true);
+      const next = await reserveBudget(
+        db,
+        id,
+        step("again", { customerId: "cus_now" }, "0.10"),
+      );
+      // Still open: nothing new to tell.
+      expect(next.ok && next.breakerOpened).toBe(false);
+    });
+
+    it("retries an alert that failed everywhere", async () => {
+      const { row } = await trip("cus_retry");
+      let down = true;
+      const target = destination(() => down);
+      expect(
+        sentFor(await runCircuitAlerts(db, target.options), row.id),
+      ).toEqual(["failed"]);
+      down = false;
+      expect(
+        sentFor(await runCircuitAlerts(db, target.options), row.id),
+      ).toEqual(["sent"]);
+      expect(
+        sentFor(await runCircuitAlerts(db, target.options), row.id),
+      ).toEqual([]);
+    });
+
+    it("still tells of a breaker that closed again before it was sent", async () => {
+      const { row } = await trip("cus_closed");
+      expect((await resetBreaker(db, admin, own, row.id)).ok).toBe(true);
+      const target = destination();
+      expect(
+        sentFor(await runCircuitAlerts(db, target.options), row.id),
+      ).toEqual(["sent"]);
+      const body = JSON.parse(
+        target.sent.find((s) => s.includes(row.scopeKey))!,
+      );
+      expect(body).toMatchObject({
+        type: "circuit.opened",
+        scopeKey: "cus_closed",
+        state: "closed",
+      });
+    });
+
+    it("sends each opening once, however many runs race", async () => {
+      const { row } = await trip("cus_race");
+      const target = destination();
+      const runs = await Promise.all(
+        Array.from({ length: 5 }, () => runCircuitAlerts(db, target.options)),
+      );
+      expect(runs.flatMap((r) => sentFor(r, row.id))).toEqual(["sent"]);
+    });
+  });
+
+  it("doesn't hold up usage while it's reset or its settings are saved", async () => {
+    const id = await project({ breakerMaxStepUsd: "0.50" });
+    await reserveBudget(db, id, step("big", { customerId: "cus_l" }, "1.00"));
+    const [row] = await breakerOf(id);
+    const store = (key: string) =>
+      within(
+        3_000,
+        recordUsage(db, {
+          ...usage(id, key, ""),
+          reservationId: undefined,
+          requestId: `${key}-${randomUUID()}`,
+        }),
+      );
+
+    await db
+      .transaction(async (tx) => {
+        expect((await resetBreaker(tx, admin, own, row.id)).ok).toBe(true);
+        expect((await store("reset")).ok).toBe(true);
+        throw new Rollback();
+      })
+      .catch(rolledBack);
+    await db
+      .transaction(async (tx) => {
+        const saved = await saveBreakerSettings(tx, admin, own, id, {
+          breakerMode: "monitor",
+          breakerWindowSeconds: 120,
+          breakerMaxWindowSpendUsd: null,
+          breakerMaxWindowRequests: null,
+          breakerMaxStepUsd: "0.50",
+          breakerCooldownSeconds: 900,
+          breakerCustomerMaxWindowSpendUsd: null,
+          breakerCustomerMaxWindowRequests: null,
+          breakerProjectMaxWindowSpendUsd: null,
+          breakerProjectMaxWindowRequests: null,
+        });
+        expect(saved.ok).toBe(true);
+        expect((await store("save")).ok).toBe(true);
+        throw new Rollback();
+      })
+      .catch(rolledBack);
   });
 
   it("saves its settings, audited, in the admin's organization only", async () => {

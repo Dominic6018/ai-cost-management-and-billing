@@ -4,6 +4,7 @@ import { getBudgetCheckInputs } from "@/db/budget-check";
 import { hitRateLimit } from "@/db/rate-limits";
 import { RATE_LIMITS, rateLimitKey } from "@/lib/rate-limit";
 import { createBudgetCheckHandler } from "./handler";
+import { recordKeyRequest } from "@/app/api/key-rate-limit";
 
 export const POST = createBudgetCheckHandler({
   authenticate: (apiKey) => authenticateApiKey(db, apiKey),
@@ -13,6 +14,7 @@ export const POST = createBudgetCheckHandler({
       RATE_LIMITS.apiKeyIp,
       rateLimitKey(RATE_LIMITS.apiKeyIp, clientIp),
     ),
+  recordKeyRequest,
   getInputs: (projectId, runId, now, customerId) =>
     getBudgetCheckInputs(db, projectId, runId, now, customerId),
 });

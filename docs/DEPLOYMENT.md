@@ -9,6 +9,7 @@ The app needs two things: a Node.js server and a PostgreSQL 17 database. This gu
 | `DATABASE_URL`             | Yes      | `postgres://` or `postgresql://` connection string                                                                                                                                                                                                                 |
 | `DATABASE_POOLED`          | No       | `true` when `DATABASE_URL` goes through a transaction-mode pooler (PgBouncer, or a hosted provider's pooled endpoint). Default `false`.                                                                                                                            |
 | `NODE_ENV`                 | No       | `production` for deployments. The Docker image sets it.                                                                                                                                                                                                            |
+| `API_KEY_RATE_LIMIT`       | No       | Requests a minute each API key may make, across every API endpoint, before a `429` with `Retry-After`. Default `1200`; `0` turns the limit off.                                                                                                                    |
 | `PORT`                     | No       | Port the server listens on. Default `3000`.                                                                                                                                                                                                                        |
 | `CRON_SECRET`              | No       | Turns on the [scheduled jobs](#scheduled-jobs-on-vercel) on Vercel; Vercel sends it to them. A long random value, kept secret.                                                                                                                                     |
 | `GOOGLE_SITE_VERIFICATION` | No       | The code from [Google Search Console](https://search.google.com/search-console)'s HTML tag method (or the whole tag), to verify you own the site, for example to request a Safe Browsing review. Pages carry it from the next build, so redeploy after setting it. |
@@ -74,6 +75,8 @@ costs.example.com {
 
 Compose publishes port 3000 on `127.0.0.1` only, so it isn't reachable from the network without the proxy. Rate limits for sign-in and API keys are kept per client IP, read from the last `X-Forwarded-For` entry. Caddy and nginx (with `$proxy_add_x_forwarded_for`) set it correctly. A client reaching the app directly could send its own header and dodge the per-IP limits.
 
+The app sets its own security headers (`next.config.ts`), so the proxy doesn't need to: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a `Referrer-Policy` that sends no `Referer` at all from invitation, password-reset and portal links, a `Permissions-Policy`, and a `Content-Security-Policy-Report-Only` that logs in the browser console what an enforced policy would block. HTTPS-only (`Strict-Transport-Security`) is left to the proxy or host, which knows whether every subdomain serves HTTPS.
+
 ### Upgrades and backups
 
 ```bash
@@ -113,7 +116,7 @@ Run migrations before deploying a version that needs them, and keep the direct c
 
 They're off until you set `CRON_SECRET` in the project's environment variables (type **Secret**, Production) to a long random value, and redeploy. Vercel then sends it as `Authorization: Bearer …`, and requests without it are refused. Budget alerts also need a `BUDGET_ALERT_*` destination in the same place. Changes the jobs make are audited as "scheduled job"; invoicing through Stripe stays a step you take.
 
-Monthly charges run daily, not just on the 1st, so a customer held back by unpriced usage is charged once that usage is priced; every other day changes nothing. Vercel's Hobby plan runs each job at most once a day, somewhere within its hour. On a paid plan, budget alerts can run more often: change their `schedule` in `vercel.json`, e.g. `*/15 * * * *`.
+Monthly charges run daily, not just on the 1st, so a customer held back by unpriced usage is charged once that usage is priced; every other day changes nothing. Vercel's Hobby plan runs each job at most once a day, somewhere within its hour. On a paid plan, budget alerts can run more often: change their `schedule` in `vercel.json`, e.g. `*/15 * * * *`. Circuit breaker alerts don't wait for the job: each is sent as soon as its breaker opens, and the job only retries ones that failed.
 
 ## A public demo
 

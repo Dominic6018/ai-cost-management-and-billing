@@ -161,6 +161,57 @@ describe("POST /api/budget/reserve", () => {
     expect((await response.json()).error.code).toBe(error);
   });
 
+  it("asks for the breaker alert at once when a breaker opened", async () => {
+    const { deps } = setup({
+      reserved: {
+        ok: true,
+        decision,
+        reservation: null,
+        replayed: false,
+        breakerOpened: true,
+      },
+    });
+    const opened = vi.fn();
+    const handler = createReserveHandler({ ...deps, onBreakerOpened: opened });
+    expect(
+      (
+        await handler(
+          post("reserve", { reservationId: "s", estimatedCostUsd: "1" }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(opened).toHaveBeenCalledTimes(1);
+    // Not for a reservation that opened nothing.
+    const quiet = vi.fn();
+    await createReserveHandler({ ...setup().deps, onBreakerOpened: quiet })(
+      post("reserve", { reservationId: "s", estimatedCostUsd: "1" }),
+    );
+    expect(quiet).not.toHaveBeenCalled();
+  });
+
+  it("answers even if scheduling the alert fails", async () => {
+    const { deps } = setup({
+      reserved: {
+        ok: true,
+        decision,
+        reservation,
+        replayed: false,
+        breakerOpened: true,
+      },
+    });
+    const handler = createReserveHandler({
+      ...deps,
+      onBreakerOpened: () => {
+        throw new Error("no alerting today");
+      },
+    });
+    const response = await handler(
+      post("reserve", { reservationId: "s", estimatedCostUsd: "1" }),
+    );
+    expect(response.status).toBe(200);
+    expect((await response.json()).reservation).not.toBeNull();
+  });
+
   it("needs an ingest key", async () => {
     const { deps, reserve } = setup({ scope: "read" });
     const response = await reserve(

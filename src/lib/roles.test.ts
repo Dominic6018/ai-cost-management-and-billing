@@ -30,6 +30,9 @@ describe("can", () => {
     ["admin", "reconciliation:read", true],
     ["member", "reconciliation:read", false],
     ["viewer", "reconciliation:read", false],
+    ["admin", "stripe:invoice", true],
+    ["member", "stripe:invoice", false],
+    ["viewer", "stripe:invoice", false],
   ] as const)("%s, %s: %s", (role, permission, allowed) => {
     expect(can(inDefault(role), permission)).toBe(allowed);
   });
@@ -53,6 +56,11 @@ describe("can", () => {
 
     it("can't see provider bills, which cover the whole install", () => {
       expect(can(admin, "reconciliation:read")).toBe(false);
+    });
+
+    it("bills its own customers, but can't use the install's Stripe account", () => {
+      expect(can(admin, "billing:manage")).toBe(true);
+      expect(can(admin, "stripe:invoice")).toBe(false);
     });
   });
 });

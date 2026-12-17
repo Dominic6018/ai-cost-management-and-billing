@@ -366,7 +366,8 @@ export function resetBreaker<
       .select({ id: projects.id })
       .from(projects)
       .where(eq(projects.id, found.projectId))
-      .for("update");
+      // The reservations' lock; like it, it leaves usage ingestion alone.
+      .for("no key update");
     const [breaker] = await tx
       .update(circuitBreakers)
       .set({
@@ -419,7 +420,8 @@ export function saveBreakerSettings<
       .select()
       .from(projects)
       .where(and(eq(projects.id, projectId), inOrganization(scope)))
-      .for("update");
+      // No key column changes, so this needn't block usage ingestion.
+      .for("no key update");
     if (!before) {
       return { result: { ok: false, error: "not_found" }, entry: null };
     }

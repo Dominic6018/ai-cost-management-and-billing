@@ -6,6 +6,7 @@ import { ALL_ORGANIZATIONS } from "@/db/scope";
 import { listUsageEvents } from "@/db/usage-events";
 import { RATE_LIMITS, rateLimitKey } from "@/lib/rate-limit";
 import type { ReportHandlerDeps } from "./handlers";
+import { recordKeyRequest } from "@/app/api/key-rate-limit";
 
 export const reportDeps: ReportHandlerDeps = {
   authenticate: (apiKey) => authenticateApiKey(db, apiKey),
@@ -15,6 +16,7 @@ export const reportDeps: ReportHandlerDeps = {
       RATE_LIMITS.apiKeyIp,
       rateLimitKey(RATE_LIMITS.apiKeyIp, clientIp),
     ),
+  recordKeyRequest,
   getSpendReport: (query) => getSpendReport(db, query),
   listUsageEvents: (filters, pageSize) =>
     // The API key already limits this to its one project.
