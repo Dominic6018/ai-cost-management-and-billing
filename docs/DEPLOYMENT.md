@@ -113,7 +113,7 @@ Run migrations before deploying a version that needs them, and keep the direct c
 
 They're off until you set `CRON_SECRET` in the project's environment variables (type **Secret**, Production) to a long random value, and redeploy. Vercel then sends it as `Authorization: Bearer …`, and requests without it are refused. Budget alerts also need a `BUDGET_ALERT_*` destination in the same place. Changes the jobs make are audited as "scheduled job"; invoicing through Stripe stays a step you take.
 
-Monthly charges run daily, not just on the 1st, so a customer held back by unpriced usage is charged once that usage is priced; every other day changes nothing. Vercel's Hobby plan runs each job at most once a day, somewhere within its hour. On a paid plan, budget alerts can run more often: change their `schedule` in `vercel.json`, e.g. `*/15 * * * *`.
+Monthly charges run daily, not just on the 1st, so a customer held back by unpriced usage is charged once that usage is priced; every other day changes nothing. Vercel's Hobby plan runs each job at most once a day, somewhere within its hour. On a paid plan, budget alerts can run more often: change their `schedule` in `vercel.json`, e.g. `*/15 * * * *`. Circuit breaker alerts don't wait for the job: each is sent as soon as its breaker opens, and the job only retries ones that failed.
 
 ## A public demo
 
