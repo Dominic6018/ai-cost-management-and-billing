@@ -41,6 +41,28 @@ export const RATE_LIMITS = {
   apiKeyIp: { scope: "api-key:ip", limit: 30, windowMs: FIFTEEN_MINUTES },
 } as const satisfies Record<string, RateLimitRule>;
 
+/** Requests a minute each API key may make unless API_KEY_RATE_LIMIT says otherwise. */
+export const DEFAULT_API_KEY_RATE_LIMIT = 1200;
+
+/**
+ * The limit on a valid API key's requests: API_KEY_RATE_LIMIT requests a
+ * minute (DEFAULT_API_KEY_RATE_LIMIT when unset), or null when it's 0,
+ * which turns the limit off. Throws for any other value.
+ */
+export function apiKeyRequestRule(
+  env: Record<string, string | undefined>,
+): RateLimitRule | null {
+  const raw = env.API_KEY_RATE_LIMIT?.trim();
+  const limit = raw ? Number(raw) : DEFAULT_API_KEY_RATE_LIMIT;
+  if (!Number.isSafeInteger(limit) || limit < 0) {
+    throw new Error(
+      "API_KEY_RATE_LIMIT must be a whole number of requests a minute per API key, or 0 for no limit",
+    );
+  }
+  if (limit === 0) return null;
+  return { scope: "api-key:requests", limit, windowMs: 60 * 1000 };
+}
+
 /** The stored key for `value` under a rule. Hashed, so emails and IPs aren't stored. */
 export function rateLimitKey(rule: RateLimitRule, value: string): string {
   const digest = createHash("sha256").update(value).digest("hex");

@@ -4,6 +4,7 @@ import { endReservation, reserveBudget } from "@/db/budget-reservations";
 import { hitRateLimit } from "@/db/rate-limits";
 import { RATE_LIMITS, rateLimitKey } from "@/lib/rate-limit";
 import type { ReservationHandlerDeps } from "./reservations";
+import { recordKeyRequest } from "@/app/api/key-rate-limit";
 
 export const reservationDeps: ReservationHandlerDeps = {
   authenticate: (apiKey) => authenticateApiKey(db, apiKey),
@@ -13,6 +14,7 @@ export const reservationDeps: ReservationHandlerDeps = {
       RATE_LIMITS.apiKeyIp,
       rateLimitKey(RATE_LIMITS.apiKeyIp, clientIp),
     ),
+  recordKeyRequest,
   reserve: (projectId, request, now) =>
     reserveBudget(db, projectId, request, now),
   release: (projectId, reservationId, now) =>
