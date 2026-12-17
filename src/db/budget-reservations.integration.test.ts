@@ -95,6 +95,22 @@ const usage = (overrides: Partial<UsageInput> = {}): UsageInput => ({
   ...overrides,
 });
 
+/** Resolves with the promise, or rejects if it takes longer than `ms`. */
+function within<T>(ms: number, promise: Promise<T>): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error(`still waiting after ${ms} ms`)), ms),
+    ),
+  ]);
+}
+
+/** Thrown to roll back a test's transaction once it has checked what it needs. */
+class Rollback extends Error {}
+const rolledBack = (error: unknown) => {
+  if (!(error instanceof Rollback)) throw error;
+};
+
 describe("reserveBudget", () => {
   it("never lets concurrent holds exceed the budget", async () => {
     // Twenty $0.10 holds at once against the $1.00 monthly budget.
@@ -122,6 +138,46 @@ describe("reserveBudget", () => {
     expect(
       (await getBudgetCheckInputs(db, projectId, undefined))?.monthHeldUsd,
     ).toBe("0.000000");
+  });
+
+  it("doesn't hold up usage for the project while it decides", async () => {
+    // Storing usage checks its foreign key to the project with FOR KEY
+    // SHARE, which a FOR UPDATE lock on the project's row would block.
+    await db
+      .transaction(async (tx) => {
+        const held = await reserveBudget(
+          tx,
+          projectId,
+          request("open", "0.01"),
+        );
+        expect(held.ok && held.reservation).toBeTruthy();
+        const stored = await within(
+          3_000,
+          recordUsage(db, usage({ requestId: `lock-${randomUUID()}` })),
+        );
+        expect(stored.ok).toBe(true);
+        throw new Rollback();
+      })
+      .catch(rolledBack);
+  });
+
+  it("still decides one reservation at a time", async () => {
+    let second: Promise<unknown> | undefined;
+    await db
+      .transaction(async (tx) => {
+        await reserveBudget(tx, projectId, request("first", "0.01"));
+        second = reserveBudget(db, projectId, request("second", "0.01"));
+        await expect(within(500, second)).rejects.toThrow("still waiting");
+        throw new Rollback();
+      })
+      .catch(rolledBack);
+    // Once the first is over, the second goes ahead.
+    expect(await second).toMatchObject({ ok: true });
+    await endReservation(db, {
+      projectId,
+      reservationId: "second",
+      status: "released",
+    });
   });
 
   it("checks the run budget, counting the run's holds", async () => {
