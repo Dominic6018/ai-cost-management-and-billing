@@ -11,6 +11,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -948,6 +949,34 @@ export type ReservationStatus = (typeof RESERVATION_STATUSES)[number];
  * is unknown, so it keeps counting, whatever its expiry, until the usage
  * is priced and it becomes `settled`.
  */
+/**
+ * Recorded AI API cost per project, customer and UTC month, so budget
+ * checks read a few totals instead of summing every event. Kept by the
+ * usage_events_rollup trigger in the same transaction as every insert,
+ * update and delete of usage, so it always agrees with usage_events;
+ * `npm run rollup:check` confirms that. Unpriced usage counts as 0, as
+ * in a sum of cost_usd. Usage without a customer is under ''.
+ */
+export const usageSpendRollups = pgTable(
+  "usage_spend_rollups",
+  {
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    month: date("month").notNull(),
+    customerId: text("customer_id").notNull(),
+    costUsd: numeric("cost_usd", { precision: 18, scale: 6 })
+      .notNull()
+      .default("0"),
+    events: integer("events").notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.month, t.customerId] }),
+    // A customer's month across the organization's projects.
+    index("usage_spend_rollups_customer_idx").on(t.customerId, t.month),
+  ],
+);
+
 export const budgetReservations = pgTable(
   "budget_reservations",
   {

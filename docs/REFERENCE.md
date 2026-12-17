@@ -77,28 +77,30 @@ To run the whole stack in Docker instead, see the [quick start](#quick-start-wit
 
 ## Scripts
 
-| Script                     | Purpose                                                               |
-| -------------------------- | --------------------------------------------------------------------- |
-| `npm run dev`              | Start the dev server                                                  |
-| `npm run build`            | Production build                                                      |
-| `npm run lint`             | ESLint                                                                |
-| `npm run typecheck`        | TypeScript type check                                                 |
-| `npm test`                 | Run unit tests once                                                   |
-| `npm run test:integration` | Run database integration tests (needs a migrated `DATABASE_URL`)      |
-| `npm run format:check`     | Prettier check (`npm run format` to fix)                              |
-| `npm run db:generate`      | Generate a migration from `src/db/schema.ts`                          |
-| `npm run db:migrate`       | Apply pending migrations                                              |
-| `npm run db:seed`          | Add sample data and model prices (safe to re-run; not for production) |
-| `npm run db:demo`          | Load demo projects and 90 days of usage (`-- --remove` deletes them)  |
-| `npm run db:demo-billing`  | Bill a demo month in its own organization (docs/BILLING.md)           |
-| `npm run api-key`          | Create or revoke ingestion API keys (see Recording usage)             |
-| `npm run user`             | Create, list and reset dashboard accounts (see Dashboard)             |
-| `npm run org`              | Create and list organizations (see Dashboard)                         |
-| `npm run billing`          | Billing customers, plans, adjustments and reversals (docs/BILLING.md) |
-| `npm run reprice`          | Price usage that was stored without a price (see Recording usage)     |
-| `npm run reconcile`        | Compare recorded costs with a provider's bill (see below)             |
-| `npm run budget-alerts`    | Send budget notifications to a webhook, Slack or email (see below)    |
-| `npm run db:studio`        | Open Drizzle Studio                                                   |
+| Script                       | Purpose                                                               |
+| ---------------------------- | --------------------------------------------------------------------- |
+| `npm run dev`                | Start the dev server                                                  |
+| `npm run build`              | Production build                                                      |
+| `npm run lint`               | ESLint                                                                |
+| `npm run typecheck`          | TypeScript type check                                                 |
+| `npm test`                   | Run unit tests once                                                   |
+| `npm run test:integration`   | Run database integration tests (needs a migrated `DATABASE_URL`)      |
+| `npm run format:check`       | Prettier check (`npm run format` to fix)                              |
+| `npm run db:generate`        | Generate a migration from `src/db/schema.ts`                          |
+| `npm run db:migrate`         | Apply pending migrations                                              |
+| `npm run db:seed`            | Add sample data and model prices (safe to re-run; not for production) |
+| `npm run db:demo`            | Load demo projects and 90 days of usage (`-- --remove` deletes them)  |
+| `npm run db:demo-billing`    | Bill a demo month in its own organization (docs/BILLING.md)           |
+| `npm run api-key`            | Create or revoke ingestion API keys (see Recording usage)             |
+| `npm run user`               | Create, list and reset dashboard accounts (see Dashboard)             |
+| `npm run org`                | Create and list organizations (see Dashboard)                         |
+| `npm run billing`            | Billing customers, plans, adjustments and reversals (docs/BILLING.md) |
+| `npm run reprice`            | Price usage that was stored without a price (see Recording usage)     |
+| `npm run rollup:check`       | Check that the monthly spend rollups equal the usage events           |
+| `npm run bench:reservations` | Time reservations on a local database (see Reserving budget)          |
+| `npm run reconcile`          | Compare recorded costs with a provider's bill (see below)             |
+| `npm run budget-alerts`      | Send budget notifications to a webhook, Slack or email (see below)    |
+| `npm run db:studio`          | Open Drizzle Studio                                                   |
 
 ## Project structure
 
@@ -626,6 +628,7 @@ The answer is the budget check's, plus `reservation` (`reservationId`, `amountUs
 - **Holds expire.** `ttlSeconds` (default 600, at most 86400) sets how long a hold lasts; after that it stops counting and shows as `expired`, so a crashed step can't hold budget for ever. Choose a TTL longer than the step can run: a step still running when its hold expires is spending outside the budget. Its usage still settles the hold when it arrives, and the hold can still be released, so nothing is left unresolved.
 - **Problems are listed.** `/ingestion` shows, per project over the last 30 days, holds that lapsed without being settled or released, holds awaiting a price, usage that cost more than its hold (and by how much), and holds ended after they expired.
 - **Safe to retry.** `reservationId` is yours, unique per project: repeating a reservation returns the same hold with `"replayed": true`, and reusing it for a different amount or run is a 409 `reservation_conflict`. A usage retry leaves the hold settled.
+- **Fast at any volume.** The month's spend is read from per-month totals kept with the usage, so a reservation doesn't slow down as the month fills up. `npm run bench:reservations` measures it against a local database (it refuses any other host): add `-- --events 0,100000 --samples 200` to choose the sizes.
 - **What it doesn't do:** it only covers calls that reserve first; it can't stop a provider call made without asking. A step that costs more than its estimate overspends by the difference; that's recorded and shown, not prevented. Between the usage being stored and the hold being settled, both briefly count, which errs on the side of denying.
 
 ### Circuit breaker
