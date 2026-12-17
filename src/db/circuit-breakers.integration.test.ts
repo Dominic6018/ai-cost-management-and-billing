@@ -394,6 +394,95 @@ describe("circuit breaker", () => {
     expect(next.ok && next.decision.allowed).toBe(true);
   });
 
+  describe("alerts", () => {
+    /** A webhook destination that records what it's sent, or fails. */
+    const destination = (fail = () => false) => {
+      const sent: string[] = [];
+      return {
+        sent,
+        options: {
+          config: { webhook: { url: "https://hooks.example.com/x" } },
+          fetch: (async (_url: string, init?: RequestInit) => {
+            if (fail()) return new Response("down", { status: 503 });
+            sent.push(String(init?.body));
+            return new Response("ok");
+          }) as typeof fetch,
+        },
+      };
+    };
+    const sentFor = (
+      results: Awaited<ReturnType<typeof runCircuitAlerts>>,
+      breakerId: string,
+    ) =>
+      results
+        .filter((r) => r.alert.breaker.id === breakerId)
+        .map((r) => r.outcome);
+    const trip = async (customerId: string) => {
+      const id = await project({ breakerMaxStepUsd: "0.50" });
+      const result = await reserveBudget(
+        db,
+        id,
+        step(`t-${customerId}`, { customerId }, "1.00"),
+      );
+      const [row] = await breakerOf(id);
+      return { id, result, row };
+    };
+
+    it("says when a reservation opened a breaker, for an alert at once", async () => {
+      const { id, result } = await trip("cus_now");
+      expect(result.ok && result.breakerOpened).toBe(true);
+      const next = await reserveBudget(
+        db,
+        id,
+        step("again", { customerId: "cus_now" }, "0.10"),
+      );
+      // Still open: nothing new to tell.
+      expect(next.ok && next.breakerOpened).toBe(false);
+    });
+
+    it("retries an alert that failed everywhere", async () => {
+      const { row } = await trip("cus_retry");
+      let down = true;
+      const target = destination(() => down);
+      expect(
+        sentFor(await runCircuitAlerts(db, target.options), row.id),
+      ).toEqual(["failed"]);
+      down = false;
+      expect(
+        sentFor(await runCircuitAlerts(db, target.options), row.id),
+      ).toEqual(["sent"]);
+      expect(
+        sentFor(await runCircuitAlerts(db, target.options), row.id),
+      ).toEqual([]);
+    });
+
+    it("still tells of a breaker that closed again before it was sent", async () => {
+      const { row } = await trip("cus_closed");
+      expect((await resetBreaker(db, admin, own, row.id)).ok).toBe(true);
+      const target = destination();
+      expect(
+        sentFor(await runCircuitAlerts(db, target.options), row.id),
+      ).toEqual(["sent"]);
+      const body = JSON.parse(
+        target.sent.find((s) => s.includes(row.scopeKey))!,
+      );
+      expect(body).toMatchObject({
+        type: "circuit.opened",
+        scopeKey: "cus_closed",
+        state: "closed",
+      });
+    });
+
+    it("sends each opening once, however many runs race", async () => {
+      const { row } = await trip("cus_race");
+      const target = destination();
+      const runs = await Promise.all(
+        Array.from({ length: 5 }, () => runCircuitAlerts(db, target.options)),
+      );
+      expect(runs.flatMap((r) => sentFor(r, row.id))).toEqual(["sent"]);
+    });
+  });
+
   it("saves its settings, audited, in the admin's organization only", async () => {
     const id = await project({ breakerMode: "off" });
     const values = {

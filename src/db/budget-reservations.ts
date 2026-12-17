@@ -56,6 +56,11 @@ export type ReserveResult =
       reservation: BudgetReservation | null;
       /** True when this reservation id was already used. */
       replayed: boolean;
+      /**
+       * True when this request opened a circuit breaker, so its alert can
+       * be sent once the transaction has committed.
+       */
+      breakerOpened?: boolean;
     }
   | { ok: false; error: "project_not_found" | "reservation_conflict" };
 
@@ -145,6 +150,7 @@ export async function reserveBudget<
         },
         reservation: existing,
         replayed: true,
+        breakerOpened: false,
       } as const;
     }
 
@@ -154,6 +160,8 @@ export async function reserveBudget<
       ? await evaluateBreaker(tx, project, policy, request, now)
       : null;
     const decision = decideBudgetCheck(request, inputs, now);
+    const breakerOpened =
+      breaker?.transition === "opened" || breaker?.transition === "reopened";
     if (breaker) {
       decision.circuit = {
         scope: breaker.scope,
@@ -212,6 +220,7 @@ export async function reserveBudget<
         decision,
         reservation: null,
         replayed: false,
+        breakerOpened,
       } as const;
     }
     const [reservation] = await tx
@@ -226,7 +235,13 @@ export async function reserveBudget<
         createdAt: now,
       })
       .returning();
-    return { ok: true, decision, reservation, replayed: false } as const;
+    return {
+      ok: true,
+      decision,
+      reservation,
+      replayed: false,
+      breakerOpened,
+    } as const;
   });
 }
 
