@@ -37,6 +37,7 @@ flowchart LR
 ## Components
 
 - **The Next.js app** (`src/app`) serves the dashboard, the HTTP APIs and two public pages reached by secret link. Dashboard pages are React server components that query the database directly. Changes go through server actions, so no data API sits between the dashboard and its data.
+- **The home page** links to the GitHub repository with its star count. The server asks GitHub for the count at most once an hour, sending nothing about your installation, and leaves it out if GitHub can't be reached.
 - **Postgres** holds everything: usage, prices, budgets, accounts, sessions, rate-limit counters, the audit log and the billing ledger. The schema is in `src/db/schema.ts`, and drizzle-kit generates the migrations in `drizzle/`. The database enforces as much as it can itself: check constraints, foreign keys that include the organization, unique keys for idempotency, and triggers that keep the ledger append-only.
 - **The command line** (`src/db/scripts`, run with `npm run ...`) covers what has no page yet, and what a scheduler runs. That includes billing, repricing, reconciliation, budget alerts, accounts and organizations. The scripts call the same `src/db` functions as the app, write the same audit entries, and record their actor as "command line".
 - **The clients** (`clients/typescript`, `clients/python`) have no dependencies. They read usage from OpenAI, Anthropic and Gemini responses, including streams, and report it, in the background if asked. They also wrap the budget and outcome APIs.

@@ -12,6 +12,7 @@ import { signUpDelivery } from "@/lib/sign-up";
 import { BrandMark } from "./dashboard-nav";
 import { BudgetField } from "./landing/budget-field";
 import { serif } from "./landing/fonts";
+import { GitHubLink } from "./landing/github-link";
 import { HeroDashboard } from "./landing/hero-dashboard";
 import { HeroVideo } from "./landing/hero-video";
 import { LandingMotion } from "./landing/landing-motion";
@@ -176,9 +177,6 @@ function Actions({
       >
         Sign in
       </Link>
-      <a href={REPOSITORY_URL} className="lp-button lp-button-link">
-        View on GitHub
-      </a>
     </div>
   );
 }
@@ -223,7 +221,7 @@ export default function Home() {
       <LandingMotion />
 
       <header className="lp-header theme-dark">
-        <div className="mx-auto flex max-w-[88rem] items-center gap-8 px-5 py-3.5 sm:px-10">
+        <div className="mx-auto flex max-w-[88rem] items-center gap-3 px-5 py-3.5 sm:gap-8 sm:px-10">
           <Link href="/" aria-label={`${PRODUCT_NAME} home`}>
             <BrandMark />
           </Link>
@@ -232,7 +230,8 @@ export default function Home() {
             <a href="#how">How it works</a>
             <a href="#trust">Open source</a>
           </nav>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <GitHubLink />
             <Link href="/login" className="lp-nav-link">
               Sign in
             </Link>
